@@ -1,0 +1,4 @@
+Noel is FreeBSD's kernel, sys/ only.
+upstream: https://git.freebsd.org/src.git stable/15
+commit:   9f3c66d7719baaa85e153b4b91946b470eeb3e60
+No FreeBSD userland (bin, sbin, usr.bin, usr.sbin, lib, contrib outside sys).
