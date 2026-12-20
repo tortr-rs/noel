@@ -49,9 +49,12 @@
 #		like the -V command
 #
 
-TYPE="FreeBSD"
-REVISION="15.2"
-BRANCH="STABLE"
+# Noel: uname -s chamesle, -r t1, -v starts with "Noel 1.0.0".
+# FreeBSD base: 15.2-STABLE.
+TYPE="chamesle"
+REVISION="t1"
+BRANCH=""
+NOEL="Noel 1.0.0"
 if [ -n "${BRANCH_OVERRIDE}" ]; then
 	BRANCH=${BRANCH_OVERRIDE}
 fi
@@ -71,8 +74,8 @@ do
 	esac
 done
 
-RELEASE="${RELEASE:-${REVISION}-${BRANCH}}"
-VERSION="${VERSION:-${TYPE} ${RELEASE}}"
+RELEASE="${RELEASE:-${REVISION}${BRANCH:+-${BRANCH}}}"
+VERSION="${VERSION:-${NOEL}}"
 
 RELDATE=$(awk '/^#define[[:space:]]*__FreeBSD_version/ {print $3}' ${PARAMFILE:-${SYSDIR}/sys/param.h})
 
