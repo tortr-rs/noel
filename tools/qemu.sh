@@ -1,11 +1,11 @@
 #!/bin/sh
-# Boot chamesle-noel.img in QEMU (OVMF): the serial console on stdout, the
+# Boot chamesle.img in QEMU (OVMF): the serial console on stdout, the
 # screen into screen.ppm when the check says so, and the check's results.
 #   tools/qemu.sh [IMG]      INTERACTIVE=1: a window, no checks
 set -e
 obj=${NOEL_OBJ:-$HOME/obj-noel}
 out=$obj/image
-img=${1:-$out/chamesle-noel.img}
+img=${1:-$out/chamesle.img}
 ovmf=${OVMF:-/usr/share/edk2/x64}
 cp "$ovmf/OVMF_VARS.4m.fd" "$out/vars.fd"
 accel=tcg

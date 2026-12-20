@@ -1,4 +1,4 @@
-# One-shot check of a chamesle-noel.img (CHECK=1 tools/mkimg.sh), run by
+# One-shot check of a chamesle.img (CHECK=1 tools/mkimg.sh), run by
 # winchester. Writes to the console; foobar only ever runs --dry-run.
 exec >/dev/console 2>&1
 PATH=/bin:/usr/bin:/usr/local/bin

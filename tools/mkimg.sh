@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pack chamesle-noel.img: GPT, an ESP with mag-boot, a UFS root with Noel and
+# Pack chamesle.img: GPT, an ESP with mag-boot, a UFS root with Noel and
 # Chamesle's own userland (rifle, mag/winchester, con). Everything is built
 # from its source here, for amd64. Needs ./build.sh (kernel, host tools) and
 # stand/efi built first.
@@ -12,7 +12,7 @@ kern=$fbsd$here/sys/NOEL
 tools=$fbsd/tmp/legacy/bin
 src=${CHAMESLE_SRC:-$HOME/src}
 out=$obj/image
-img=${1:-$out/chamesle-noel.img}
+img=${1:-$out/chamesle.img}
 font=${FONT:-/usr/share/fonts/TTF/JetBrainsMonoNLNerdFontMono}
 
 [ -d "$out/root" ] && chmod -R u+w "$out/root"	# staged packages have read-only directories
