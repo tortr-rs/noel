@@ -19,13 +19,18 @@ nooptions	DDB_CTF
 # POSIX message queues in the kernel: linux.ko and linux64.ko need them.
 options 	P1003_1B_MQUEUE
 
+# I2C, which drm-kmod (drm.ko) needs.
+device		iicbus
+device		iicbb
+device		iic
+
 device		ums
 device		hms			# HID mice (also I2C touchpads)
 
 # Linux compatibility. On amd64 the Linuxulator is built only as modules,
 # so the kernel cannot have it inside: winchester loads them at boot.
 # The list is what Noel builds; nothing else from sys/modules.
-makeoptions	MODULES_OVERRIDE="linux linux64 linux_common linprocfs linsysfs ntsync linux_ntsync linuxkpi linuxkpi_wlan linuxkpi_video linuxkpi_hdmi iwlwifi acpi/acpi_ibm acpi/acpi_video tmpfs fdescfs"
+makeoptions	MODULES_OVERRIDE="lindebugfs linux linux64 linux_common linprocfs linsysfs ntsync linux_ntsync linuxkpi linuxkpi_wlan linuxkpi_video linuxkpi_hdmi iwlwifi acpi/acpi_ibm acpi/acpi_video tmpfs fdescfs"
 
 # Hardening that is a knob, not a kernel option (set by winchester):
 #   security.bsd.see_other_uids=0, security.bsd.unprivileged_proc_debug=0,
