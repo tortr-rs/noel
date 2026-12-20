@@ -72,9 +72,10 @@ mkdir -p "$r/boot/modules" "$r/boot/firmware"
 [ -d "$obj/gpu" ] && cp "$obj"/gpu/*.ko "$r/boot/modules/" && "$tools/kldxref" "$r/boot/modules"
 [ -d "$obj/firmware" ] && cp -R "$obj/firmware/." "$r/boot/firmware/"
 cat >"$r/etc/winchester/modules" <<'EOF'
-# loaded at boot by winchester, a module a line
-i915kms
-nvidia-drm
+# loaded at boot by winchester, a module a line. off for now: with them the
+# screen goes from efifb to DRM, and con on the T480 stayed black
+#i915kms
+#nvidia-drm
 EOF
 
 # Noel
