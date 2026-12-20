@@ -137,11 +137,10 @@ set default=0
 set timeout=3
 menuentry "Chamesle t1 (Noel 1.0.0)" {
     chainload /EFI/noel/loader.efi
-    options module_path=/boot/kernel boot_multicons=YES boot_serial=YES
+    options module_path=/boot/kernel
 }
 menuentry "Chamesle t1 (Noel 1.0.0), with GPU drivers" {
     chainload /EFI/noel/loader.efi
-    options boot_multicons=YES boot_serial=YES
 }
 menuentry "Chamesle t1 (Noel 1.0.0), single user" {
     chainload /EFI/noel/loader.efi
