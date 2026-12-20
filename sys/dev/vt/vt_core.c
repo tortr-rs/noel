@@ -1498,6 +1498,9 @@ vt_flush(struct vt_device *vd)
 
 	if (vd->vd_flags & VDF_SPLASH || vw->vw_flags & VWF_BUSY)
 		return (0);
+	/* Noel: a program has the screen (con); keep the text, draw nothing */
+	if (vw->vw_flags & VWF_GRAPHICS && !KERNEL_PANICKED())
+		return (0);
 
 	vf = vw->vw_font;
 	if (((vd->vd_flags & VDF_TEXTMODE) == 0) && (vf == NULL))
@@ -2921,6 +2924,8 @@ skip_thunk:
 		case KD_TEXT:
 		case KD_TEXT1:
 		case KD_PIXEL:
+			if (vw->vw_flags & VWF_GRAPHICS)	/* Noel: draw it all again */
+				vw->vw_device->vd_flags |= VDF_INVALID;
 			vw->vw_flags &= ~VWF_GRAPHICS;
 			break;
 		case KD_GRAPHICS:

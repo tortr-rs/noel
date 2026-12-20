@@ -8,6 +8,8 @@ uname -o
 echo "pid 1 is $(cat /proc/1/comm 2>/dev/null || echo ?)"
 cat /proc/mounts | while read dev dir type rest; do echo "mount $type on $dir"; done
 test -e /dev/fb0 && echo "fb0: there"
+grep " / " /proc/mounts
+touch /root/rw-test && echo "root: writable"
 linux-hello
 faraday status
 faraday on
