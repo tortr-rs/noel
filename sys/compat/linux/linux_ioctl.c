@@ -3693,6 +3693,8 @@ linux_ioctl_fallback(struct thread *td, struct linux_ioctl_args *args)
 	case LINUX_F2FS_IOC_GET_FEATURES:
 	case LINUX_FS_IOC_FIEMAP:
 		return (ENOTSUP);
+	case LINUX_FS_IOC_GETFLAGS:	/* Noel: Wine asks on every file */
+		return (ENOTTY);
 
 	default:
 		linux_msg(td, "%s fd=%d, cmd=0x%x ('%c',%d) is not implemented",

@@ -13,7 +13,8 @@ touch /root/rw-test && echo "root: writable"
 linux-hello
 if command -v wine >/dev/null; then
 	# a real Windows program, run by name: imgact_pe gives it to Wine
-	echo "exe: $(HOME=/root WINEDEBUG=-all /compat/linux/usr/lib/wine/x86_64-windows/hostname.exe 2>&1 | tr -d '\r' | tr A-Z a-z | tail -n 1)"
+	cp /compat/linux/usr/lib/wine/x86_64-windows/hostname.exe /tmp/ && chmod 755 /tmp/hostname.exe
+	echo "exe: $(HOME=/root WINEDEBUG=-all /tmp/hostname.exe 2>&1 | tr -d '\r' | tr A-Z a-z | tail -n 1)"
 else
 	/root/hello.exe
 fi

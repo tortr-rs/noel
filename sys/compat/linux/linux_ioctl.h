@@ -773,6 +773,7 @@
  */
 #define LINUX_BTRFS_IOC_CLONE		0x9409 /* 0x40049409 */
 #define LINUX_FS_IOC_FIEMAP		0x660b
+#define LINUX_FS_IOC_GETFLAGS		0x6601 /* 0x80086601 */
 
 /*
  * Linux evdev ioctl min and max
