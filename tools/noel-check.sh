@@ -11,6 +11,10 @@ test -e /dev/fb0 && echo "fb0: there"
 grep " / " /proc/mounts
 touch /root/rw-test && echo "root: writable"
 linux-hello
+/root/hello.exe
+test -e /dev/ntsync && echo "ntsync: there"
+ls /boot/firmware | grep -c . | sed 's/^/firmware files: /'
+command -v wine >/dev/null && wine --version
 faraday status
 faraday on
 faraday off

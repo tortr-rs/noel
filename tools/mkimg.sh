@@ -54,6 +54,25 @@ clang --target=x86_64-linux-gnu -static -nostdlib -ffreestanding -fno-stack-prot
 	-Wl,-e,_start -Wl,-s -o "$r/compat/linux/bin/linux-hello" "$here/tools/linux-hello.c"
 ln -s /compat/linux/bin/linux-hello "$r/usr/local/bin/linux-hello"
 
+# Linux programs staged by mag (MAG_ROOT=$obj/compat-linux mag install wine ...), with links by name
+if [ -d "$obj/compat-linux/usr/bin" ]; then
+	cp -a "$obj/compat-linux/." "$r/compat/linux/"
+	for f in "$r"/compat/linux/usr/bin/*; do
+		b=${f##*/}
+		[ -e "$r/usr/local/bin/$b" ] || [ -L "$r/usr/local/bin/$b" ] || ln -s "/compat/linux/usr/bin/$b" "$r/usr/local/bin/$b"
+	done
+fi
+
+# GPU modules (tools/gpu.sh) and firmware (tools/firmware.sh), loaded by winchester
+mkdir -p "$r/boot/modules" "$r/boot/firmware"
+[ -d "$obj/gpu" ] && cp "$obj"/gpu/*.ko "$r/boot/modules/" && "$tools/kldxref" "$r/boot/modules"
+[ -d "$obj/firmware" ] && cp -R "$obj/firmware/." "$r/boot/firmware/"
+cat >"$r/etc/winchester/modules" <<'EOF'
+# loaded at boot by winchester, a module a line
+i915kms
+nvidia-drm
+EOF
+
 # Noel
 cp "$kern/kernel" "$r/boot/kernel/"
 find "$kern/modules" -name '*.ko' -exec cp {} "$r/boot/kernel/" \;
@@ -67,7 +86,9 @@ load /boot/kernel/kernel
 boot
 EOF
 # a check reads the serial console: make it the one /dev/console writes to
-[ -n "$CHECK" ] && sed -i 's/^load /set boot_multicons=YES\nset boot_serial=YES\nset init_path=\/sbin\/init-shim\nset machdep.uprintf_signal=1\nload /' "$r/boot/loader.rc"
+[ -n "$CHECK" ] && sed -i 's/^load /set boot_multicons=YES\nset boot_serial=YES\nset init_path=\/sbin\/init-shim\nset kern.chamesle.pe_interpreter=\/bin\/echo\nload /' "$r/boot/loader.rc"
+# a Windows program in name only: MZ, e_lfanew 0x40, PE\0\0 (a check runs it through imgact_pe)
+[ -n "$CHECK" ] && printf 'MZ%58s\100\0\0\0PE\0\0' '' | tr ' ' '\0' >"$r/root/hello.exe" && chmod 755 "$r/root/hello.exe"
 [ -n "$CHECK" ] && clang --target=x86_64-unknown-freebsd15.0 -static -nostdlib -ffreestanding -fno-stack-protector \
 	-O2 -fuse-ld=lld -Wl,-e,_start -o "$r/sbin/init-shim" "$here/tools/init-shim.c"
 
@@ -114,7 +135,7 @@ EOF
 
 # everything root's: an mtree spec with uid and gid 0
 { echo "/set uid=0 gid=0"; (cd "$r" && "$tools/nmtree" -c -k type,mode,link,size -p .); } >"$out/root.mtree"
-"$tools/makefs" -t ffs -B little -o version=2 -s 384m -F "$out/root.mtree" "$out/root.ufs" "$r"
+"$tools/makefs" -t ffs -B little -o version=2 -b 25% -f 25% -F "$out/root.mtree" "$out/root.ufs" "$r"
 "$tools/makefs" -t msdos -o fat_type=16 -s 64m "$out/esp.img" "$out/esp"
 "$tools/mkimg" -s gpt -p efi:="$out/esp.img" -p freebsd-ufs/noelroot:="$out/root.ufs" -o "$img"
 ls -l "$img"
