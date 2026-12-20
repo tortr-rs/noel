@@ -110,7 +110,11 @@ exec /usr/local/bin/con -v 1 /bin/sh
 EOF
 chmod 755 "$r/etc/sv/con/run"
 ln -s /etc/sv/con "$r/etc/winchester/enabled/con"
+# CON_DEBUG=1: con logs its keys and its pty on the serial port, even in a normal image
+[ -n "$CON_DEBUG" ] && printf '#!/bin/sh\nexport CON_DEBUG=1\nexec /usr/local/bin/con -v 1 /bin/sh 2>/dev/ttyu0\n' >"$r/etc/sv/con/run"
 if [ -n "$CHECK" ]; then
+	# con says what the keyboard sends, on the serial console
+	printf '#!/bin/sh\nexport CON_DEBUG=1\nexec /usr/local/bin/con -v 1 /bin/sh 2>/dev/console\n' >"$r/etc/sv/con/run"
 	cp "$here/tools/noel-check.sh" "$r/etc/noel-check.sh"
 	cat >"$r/etc/systemd/system/noel-check.service" <<'EOF'
 [Unit]
@@ -133,10 +137,15 @@ set default=0
 set timeout=3
 menuentry "Chamesle t1 (Noel 1.0.0)" {
     chainload /EFI/noel/loader.efi
+    options module_path=/boot/kernel boot_multicons=YES boot_serial=YES
+}
+menuentry "Chamesle t1 (Noel 1.0.0), with GPU drivers" {
+    chainload /EFI/noel/loader.efi
+    options boot_multicons=YES boot_serial=YES
 }
 menuentry "Chamesle t1 (Noel 1.0.0), single user" {
     chainload /EFI/noel/loader.efi
-    options boot_single=YES
+    options boot_single=YES module_path=/boot/kernel
 }
 EOF
 
