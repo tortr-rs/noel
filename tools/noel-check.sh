@@ -11,7 +11,12 @@ test -e /dev/fb0 && echo "fb0: there"
 grep " / " /proc/mounts
 touch /root/rw-test && echo "root: writable"
 linux-hello
-/root/hello.exe
+if command -v wine >/dev/null; then
+	# a real Windows program, run by name: imgact_pe gives it to Wine
+	echo "exe: $(HOME=/root WINEDEBUG=-all /compat/linux/usr/lib/wine/x86_64-windows/hostname.exe 2>&1 | tr -d '\r' | tr A-Z a-z | tail -n 1)"
+else
+	/root/hello.exe
+fi
 test -e /dev/ntsync && echo "ntsync: there"
 ls /boot/firmware | grep -c . | sed 's/^/firmware files: /'
 command -v wine >/dev/null && wine --version

@@ -15,13 +15,14 @@ out=$obj/image
 img=${1:-$out/chamesle-noel.img}
 font=${FONT:-/usr/share/fonts/TTF/JetBrainsMonoNLNerdFontMono}
 
+[ -d "$out/root" ] && chmod -R u+w "$out/root"	# staged packages have read-only directories
 rm -rf "$out/root" "$out/esp"
 mkdir -p "$out"
 umask 022
 r=$out/root
 for d in bin sbin etc/winchester/enabled etc/sv/con etc/systemd/system etc/chamesle dev proc sys tmp run \
 	var/log var/lib/mag root boot/kernel usr/bin usr/local/bin usr/share/fonts \
-	compat/linux/proc compat/linux/sys compat/linux/dev compat/linux/bin; do
+	compat/linux/proc compat/linux/sys compat/linux/dev; do
 	mkdir -p "$r/$d"
 done
 chmod 1777 "$r/tmp"
@@ -49,19 +50,22 @@ ln -s mag "$r/usr/bin/svc"
 $cc -o "$r/usr/local/bin/con" "$src/con/con.c"
 cp "$font-Regular.ttf" "$font-Bold.ttf" "$r/usr/share/fonts/"
 
-# a Linux program, for the Linuxulator
-clang --target=x86_64-linux-gnu -static -nostdlib -ffreestanding -fno-stack-protector -O2 -fuse-ld=lld \
-	-Wl,-e,_start -Wl,-s -o "$r/compat/linux/bin/linux-hello" "$here/tools/linux-hello.c"
-ln -s /compat/linux/bin/linux-hello "$r/usr/local/bin/linux-hello"
 
 # Linux programs staged by mag (MAG_ROOT=$obj/compat-linux mag install wine ...), with links by name
 if [ -d "$obj/compat-linux/usr/bin" ]; then
 	cp -a "$obj/compat-linux/." "$r/compat/linux/"
+	rm -rf "$r/compat/linux/var/cache/mag"		# mag's downloads
 	for f in "$r"/compat/linux/usr/bin/*; do
 		b=${f##*/}
 		[ -e "$r/usr/local/bin/$b" ] || [ -L "$r/usr/local/bin/$b" ] || ln -s "/compat/linux/usr/bin/$b" "$r/usr/local/bin/$b"
 	done
 fi
+
+# a Linux program, for the Linuxulator
+mkdir -p "$r/compat/linux/usr/bin"
+clang --target=x86_64-linux-gnu -static -nostdlib -ffreestanding -fno-stack-protector -O2 -fuse-ld=lld \
+	-Wl,-e,_start -Wl,-s -o "$r/compat/linux/usr/bin/linux-hello" "$here/tools/linux-hello.c"
+ln -sf /compat/linux/usr/bin/linux-hello "$r/usr/local/bin/linux-hello"
 
 # GPU modules (tools/gpu.sh) and firmware (tools/firmware.sh), loaded by winchester
 mkdir -p "$r/boot/modules" "$r/boot/firmware"
@@ -86,7 +90,9 @@ load /boot/kernel/kernel
 boot
 EOF
 # a check reads the serial console: make it the one /dev/console writes to
-[ -n "$CHECK" ] && sed -i 's/^load /set boot_multicons=YES\nset boot_serial=YES\nset init_path=\/sbin\/init-shim\nset kern.chamesle.pe_interpreter=\/bin\/echo\nload /' "$r/boot/loader.rc"
+[ -n "$CHECK" ] && sed -i 's/^load /set boot_multicons=YES\nset boot_serial=YES\nset init_path=\/sbin\/init-shim\nload /' "$r/boot/loader.rc"
+# without Wine, a check sees imgact_pe hand the .exe to echo
+[ -n "$CHECK" ] && [ ! -e "$r/compat/linux/usr/bin/wine" ] && sed -i 's/^load /set kern.chamesle.pe_interpreter=\/bin\/echo\nload /' "$r/boot/loader.rc"
 # a Windows program in name only: MZ, e_lfanew 0x40, PE\0\0 (a check runs it through imgact_pe)
 [ -n "$CHECK" ] && printf 'MZ%58s\100\0\0\0PE\0\0' '' | tr ' ' '\0' >"$r/root/hello.exe" && chmod 755 "$r/root/hello.exe"
 [ -n "$CHECK" ] && clang --target=x86_64-unknown-freebsd15.0 -static -nostdlib -ffreestanding -fno-stack-protector \
