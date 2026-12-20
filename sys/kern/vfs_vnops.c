@@ -46,6 +46,7 @@
 #include <sys/param.h>
 #include <sys/systm.h>
 #include <sys/buf.h>
+#include <sys/chamesle.h>
 #include <sys/disk.h>
 #include <sys/dirent.h>
 #include <sys/fail.h>
@@ -364,6 +365,8 @@ restart:
 				error = VOP_CREATE(ndp->ni_dvp, &ndp->ni_vp,
 				    &ndp->ni_cnd, vap);
 			vp = ndp->ni_vp;
+			if (error == 0 && chamesle_origin_enabled)
+				chamesle_origin_stamp(vp, curthread);
 			if (error == 0 && (fmode & O_EXCL) != 0 &&
 			    (fmode & (O_EXLOCK | O_SHLOCK)) != 0) {
 				VI_LOCK(vp);

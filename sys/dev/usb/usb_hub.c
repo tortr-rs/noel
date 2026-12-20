@@ -53,6 +53,7 @@
 #include <sys/callout.h>
 #include <sys/malloc.h>
 #include <sys/priv.h>
+#include <sys/chamesle.h>
 
 #include <dev/usb/usb.h>
 #include <dev/usb/usbdi.h>
@@ -640,7 +641,7 @@ repeat:
 
 #if USB_HAVE_DISABLE_ENUM
 	/* check if we should skip enumeration from this USB HUB */
-	if (usb_disable_enumeration != 0 ||
+	if (usb_disable_enumeration != 0 || chamesle_faraday != 0 ||
 	    sc->sc_disable_enumeration != 0) {
 		DPRINTF("Enumeration is disabled!\n");
 		goto error;

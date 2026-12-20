@@ -545,4 +545,7 @@
 #define	SYS_pdptrace	605
 #define	SYS_chaltroot	606
 #define	SYS_fchaltroot	607
-#define	SYS_MAXSYSCALL	608
+#define	SYS_chamesle_faraday	700
+#define	SYS_chamesle_foobar	701
+#define	SYS_chamesle_origin	702
+#define	SYS_MAXSYSCALL	703

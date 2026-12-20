@@ -1948,6 +1948,17 @@ struct chaltroot_args {
 struct fchaltroot_args {
 	char fd_l_[PADL_(int)]; int fd; char fd_r_[PADR_(int)];
 };
+struct chamesle_faraday_args {
+	char mode_l_[PADL_(int)]; int mode; char mode_r_[PADR_(int)];
+};
+struct chamesle_foobar_args {
+	char magic_l_[PADL_(u_int)]; u_int magic; char magic_r_[PADR_(u_int)];
+};
+struct chamesle_origin_args {
+	char fd_l_[PADL_(int)]; int fd; char fd_r_[PADR_(int)];
+	char buf_l_[PADL_(char *)]; char * buf; char buf_r_[PADR_(char *)];
+	char len_l_[PADL_(size_t)]; size_t len; char len_r_[PADR_(size_t)];
+};
 int	sys__exit(struct thread *, struct _exit_args *);
 int	sys_fork(struct thread *, struct fork_args *);
 int	sys_read(struct thread *, struct read_args *);
@@ -2362,6 +2373,9 @@ int	sys_pddupfd(struct thread *, struct pddupfd_args *);
 int	sys_pdptrace(struct thread *, struct pdptrace_args *);
 int	sys_chaltroot(struct thread *, struct chaltroot_args *);
 int	sys_fchaltroot(struct thread *, struct fchaltroot_args *);
+int	sys_chamesle_faraday(struct thread *, struct chamesle_faraday_args *);
+int	sys_chamesle_foobar(struct thread *, struct chamesle_foobar_args *);
+int	sys_chamesle_origin(struct thread *, struct chamesle_origin_args *);
 
 #ifdef COMPAT_43
 
@@ -3368,6 +3382,9 @@ int	freebsd14_setgroups(struct thread *, struct freebsd14_setgroups_args *);
 #define	SYS_AUE_pdptrace	AUE_PDPTRACE
 #define	SYS_AUE_chaltroot	AUE_CHALTROOT
 #define	SYS_AUE_fchaltroot	AUE_FCHALTROOT
+#define	SYS_AUE_chamesle_faraday	AUE_NULL
+#define	SYS_AUE_chamesle_foobar	AUE_NULL
+#define	SYS_AUE_chamesle_origin	AUE_NULL
 
 #undef PAD_
 #undef PADL_

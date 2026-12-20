@@ -37,6 +37,7 @@
 
 #include <sys/param.h>
 #include <sys/capsicum.h>
+#include <sys/chamesle.h>
 #include <sys/conf.h>
 #include <sys/eventhandler.h>
 #include <sys/malloc.h>
@@ -2800,6 +2801,9 @@ ifhwioctl(u_long cmd, struct ifnet *ifp, caddr_t data, struct thread *td)
 		error = priv_check(td, PRIV_NET_SETIFFLAGS);
 		if (error)
 			return (error);
+		if (chamesle_faraday && (ifr->ifr_flags & IFF_UP) != 0 &&
+		    (ifp->if_flags & IFF_LOOPBACK) == 0)
+			return (EPERM);
 		/*
 		 * Currently, no driver owned flags pass the IFF_CANTCHANGE
 		 * check, so we don't need special handling here yet.

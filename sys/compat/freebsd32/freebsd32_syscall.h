@@ -525,4 +525,7 @@
 #define	FREEBSD32_SYS_freebsd32_pdptrace	605
 #define	FREEBSD32_SYS_chaltroot	606
 #define	FREEBSD32_SYS_fchaltroot	607
-#define	FREEBSD32_SYS_MAXSYSCALL	608
+#define	FREEBSD32_SYS_chamesle_faraday	700
+#define	FREEBSD32_SYS_chamesle_foobar	701
+#define	FREEBSD32_SYS_chamesle_origin	702
+#define	FREEBSD32_SYS_MAXSYSCALL	703

@@ -448,4 +448,7 @@ MIASM =  \
 	pddupfd.o \
 	pdptrace.o \
 	chaltroot.o \
-	fchaltroot.o
+	fchaltroot.o \
+	chamesle_faraday.o \
+	chamesle_foobar.o \
+	chamesle_origin.o

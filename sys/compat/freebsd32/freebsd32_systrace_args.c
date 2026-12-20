@@ -3500,6 +3500,29 @@ systrace_args(int sysnum, void *params, uint64_t *uarg, int *n_args)
 		*n_args = 1;
 		break;
 	}
+	/* chamesle_faraday */
+	case 700: {
+		struct chamesle_faraday_args *p = params;
+		iarg[a++] = p->mode; /* int */
+		*n_args = 1;
+		break;
+	}
+	/* chamesle_foobar */
+	case 701: {
+		struct chamesle_foobar_args *p = params;
+		uarg[a++] = p->magic; /* u_int */
+		*n_args = 1;
+		break;
+	}
+	/* chamesle_origin */
+	case 702: {
+		struct chamesle_origin_args *p = params;
+		iarg[a++] = p->fd; /* int */
+		uarg[a++] = (intptr_t)p->buf; /* char * */
+		uarg[a++] = p->len; /* size_t */
+		*n_args = 3;
+		break;
+	}
 	default:
 		*n_args = 0;
 		break;
@@ -9460,6 +9483,42 @@ systrace_entry_setargdesc(int sysnum, int ndx, char *desc, size_t descsz)
 			break;
 		};
 		break;
+	/* chamesle_faraday */
+	case 700:
+		switch (ndx) {
+		case 0:
+			p = "int";
+			break;
+		default:
+			break;
+		};
+		break;
+	/* chamesle_foobar */
+	case 701:
+		switch (ndx) {
+		case 0:
+			p = "u_int";
+			break;
+		default:
+			break;
+		};
+		break;
+	/* chamesle_origin */
+	case 702:
+		switch (ndx) {
+		case 0:
+			p = "int";
+			break;
+		case 1:
+			p = "userland char *";
+			break;
+		case 2:
+			p = "size_t";
+			break;
+		default:
+			break;
+		};
+		break;
 	default:
 		break;
 	};
@@ -11415,6 +11474,21 @@ systrace_return_setargdesc(int sysnum, int ndx, char *desc, size_t descsz)
 		break;
 	/* fchaltroot */
 	case 607:
+		if (ndx == 0 || ndx == 1)
+			p = "int";
+		break;
+	/* chamesle_faraday */
+	case 700:
+		if (ndx == 0 || ndx == 1)
+			p = "int";
+		break;
+	/* chamesle_foobar */
+	case 701:
+		if (ndx == 0 || ndx == 1)
+			p = "int";
+		break;
+	/* chamesle_origin */
+	case 702:
 		if (ndx == 0 || ndx == 1)
 			p = "int";
 		break;

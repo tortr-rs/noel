@@ -3454,5 +3454,25 @@
 		    int fd
 		);
 	}
+608-699	AUE_NULL	RESERVED
+
+; Chamesle (Noel). Kept clear of FreeBSD's numbers.
+700	AUE_NULL	STD {
+		int chamesle_faraday(
+		    int mode
+		);
+	}
+701	AUE_NULL	STD {
+		int chamesle_foobar(
+		    u_int magic
+		);
+	}
+702	AUE_NULL	STD|CAPENABLED {
+		int chamesle_origin(
+		    int fd,
+		    _Out_writes_bytes_(len) char *buf,
+		    size_t len
+		);
+	}
 
 ; vim: syntax=off
