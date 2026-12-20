@@ -10,6 +10,10 @@ arch=${1:-amd64}
 [ $# -gt 0 ] && shift
 [ $# -gt 0 ] || set -- kernel-toolchain buildkernel
 
+# buildenv refuses -j: give the shell inside it its own.
+jobs=-j$(nproc)
+case " $* " in *" buildenv "*) jobs= ;; esac
+
 # FreeBSD wants time(1) as a program; it only runs the command.
 mkdir -p "$obj/hostbin"
 printf '#!/bin/sh\nexec "$@"\n' >"$obj/hostbin/time"
@@ -26,5 +30,6 @@ exec env -u STRIP -u AR -u NM -u CC -u CXX -u CFLAGS -u OBJCOPY -u OBJDUMP \
 	PATH="$obj/hostbin:$PATH" MAKEOBJDIRPREFIX="$obj" \
 	python3 tools/build/make.py --host-compiler-type clang \
 	--cross-bindir=/usr/bin TARGET="$arch" TARGET_ARCH="$arch" \
-	-j"$(nproc)" WITHOUT_CAROOT=yes NO_WERROR=yes KERNCONF=NOEL \
+	${jobs} WITHOUT_CAROOT=yes NO_WERROR=yes \
+	WITH_DISK_IMAGE_TOOLS_BOOTSTRAP=yes KERNCONF=NOEL \
 	KERNSRCDIR="$here/sys" "$@"
