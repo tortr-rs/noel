@@ -1,0 +1,26 @@
+# One-shot check of a chamesle-noel.img (CHECK=1 tools/mkimg.sh), run by
+# winchester. Writes to the console; foobar only ever runs --dry-run.
+exec >/dev/console 2>&1
+PATH=/bin:/usr/bin:/usr/local/bin
+echo "== noel check"
+uname -a
+uname -o
+echo "pid 1 is $(cat /proc/1/comm 2>/dev/null || echo ?)"
+cat /proc/mounts | while read dev dir type rest; do echo "mount $type on $dir"; done
+test -e /dev/fb0 && echo "fb0: there"
+linux-hello
+faraday status
+faraday on
+faraday off
+printf 'hunter2\nhunter2\n' | foobar --set && echo "foobar password set"
+printf 'y\ny\nn\n' | foobar --dry-run
+printf 'y\ny\ny\nwrong\n' | foobar --dry-run
+printf 'y\ny\ny\nhunter2\n' | foobar --dry-run
+echo hello > /tmp/hello
+why /tmp/hello
+ls --tree /etc/winchester
+svc status
+echo "== screenshot now"
+sleep 8
+echo "== NOEL CHECK OK"
+svc poweroff
