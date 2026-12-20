@@ -1,0 +1,31 @@
+#
+# NOEL -- the Chamesle kernel, amd64 (MSI Thin 15, T480).
+#
+# GENERIC plus what Chamesle needs, minus what needs FreeBSD's userland
+# to build. KISBIS: everything else stays as GENERIC has it.
+#
+
+include 	GENERIC
+ident		NOEL
+
+# ctfconvert is FreeBSD userland: no CTF, no DTrace type data.
+nomakeoptions	WITH_CTF
+nooptions	DDB_CTF
+
+# Already on in GENERIC and kept: CAPABILITY_MODE, CAPABILITIES (Capsicum),
+# MAC, COMPAT_LINUXKPI, nvme/nvd, ahci, xhci, ukbd, umass, vt_efifb, psm.
+
+# Mice for con: USB mice and the sysmouse device.
+device		ums
+device		hms			# HID mice (also I2C touchpads)
+
+# Linux compatibility. On amd64 the Linuxulator is built only as modules,
+# so the kernel cannot have it inside: winchester loads them at boot.
+# The list is what Noel builds; nothing else from sys/modules.
+makeoptions	MODULES_OVERRIDE="linux linux64 linux_common linprocfs linsysfs ntsync linux_ntsync linuxkpi linuxkpi_wlan linuxkpi_video linuxkpi_hdmi iwlwifi acpi/acpi_ibm acpi/acpi_video tmpfs fdescfs"
+
+# Hardening that is a knob, not a kernel option (set by winchester):
+#   security.bsd.see_other_uids=0, security.bsd.unprivileged_proc_debug=0,
+#   kern.elf64.aslr.enable=1 (default), umask 077 for every service.
+# FreeBSD has no init_on_alloc/init_on_free; zeroing freed memory is a
+# Noel patch for later (vm/uma_core.c).

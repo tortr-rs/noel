@@ -1,0 +1,16 @@
+#
+# NOEL -- the Chamesle kernel, i386 (ThinkPad T60). Same rules as
+# amd64/conf/NOEL.
+#
+
+include 	GENERIC
+ident		NOEL
+
+nomakeoptions	WITH_CTF
+nooptions	DDB_CTF
+
+device		ums
+device		hms
+
+# i386 has one Linux ABI (linux.ko); no linux64, no iwlwifi on the T60.
+makeoptions	MODULES_OVERRIDE="linux linux_common linprocfs linsysfs linuxkpi acpi/acpi_ibm acpi/acpi_video tmpfs fdescfs"
