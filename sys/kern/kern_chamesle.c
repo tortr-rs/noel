@@ -32,7 +32,7 @@
 #include <net/if_var.h>
 #include <net/vnet.h>
 
-static SYSCTL_NODE(_kern, OID_AUTO, chamesle, CTLFLAG_RW | CTLFLAG_MPSAFE, 0,
+SYSCTL_NODE(_kern, OID_AUTO, chamesle, CTLFLAG_RW | CTLFLAG_MPSAFE, 0,
     "Chamesle");
 
 int chamesle_faraday;
