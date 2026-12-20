@@ -9,8 +9,11 @@ ident		NOEL
 nomakeoptions	WITH_CTF
 nooptions	DDB_CTF
 
+# POSIX message queues in the kernel: linux.ko and linux64.ko need them.
+options 	P1003_1B_MQUEUE
+
 device		ums
 device		hms
 
 # i386 has one Linux ABI (linux.ko); no linux64, no iwlwifi on the T60.
-makeoptions	MODULES_OVERRIDE="linux linux_common mqueuefs linprocfs linsysfs linuxkpi acpi/acpi_ibm acpi/acpi_video tmpfs fdescfs"
+makeoptions	MODULES_OVERRIDE="linux linux_common linprocfs linsysfs linuxkpi acpi/acpi_ibm acpi/acpi_video tmpfs fdescfs"
