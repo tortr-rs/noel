@@ -14,6 +14,11 @@ arch=${1:-amd64}
 jobs=-j$(nproc)
 case " $* " in *" buildenv "*) jobs= ;; esac
 
+# modules find their sources under SRCTOP: Noel's sys, FreeBSD's include
+mkdir -p "$obj/bsdsrctop"
+ln -sfn "$here/sys" "$obj/bsdsrctop/sys"
+ln -sfn "$src/include" "$obj/bsdsrctop/include"
+
 # FreeBSD wants time(1) as a program; it only runs the command.
 mkdir -p "$obj/hostbin"
 printf '#!/bin/sh\nexec "$@"\n' >"$obj/hostbin/time"
@@ -32,4 +37,4 @@ exec env -u STRIP -u AR -u NM -u CC -u CXX -u CFLAGS -u OBJCOPY -u OBJDUMP \
 	--cross-bindir=/usr/bin TARGET="$arch" TARGET_ARCH="$arch" \
 	${jobs} WITHOUT_CAROOT=yes NO_WERROR=yes \
 	WITH_DISK_IMAGE_TOOLS_BOOTSTRAP=yes KERNCONF=NOEL \
-	KERNSRCDIR="$here/sys" "$@"
+	KERNSRCDIR="$here/sys" NOEL_SRCTOP="$obj/bsdsrctop" "$@"
