@@ -13,4 +13,4 @@ device		ums
 device		hms
 
 # i386 has one Linux ABI (linux.ko); no linux64, no iwlwifi on the T60.
-makeoptions	MODULES_OVERRIDE="linux linux_common linprocfs linsysfs linuxkpi acpi/acpi_ibm acpi/acpi_video tmpfs fdescfs"
+makeoptions	MODULES_OVERRIDE="linux linux_common mqueuefs linprocfs linsysfs linuxkpi acpi/acpi_ibm acpi/acpi_video tmpfs fdescfs"

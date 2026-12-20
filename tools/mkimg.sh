@@ -31,14 +31,16 @@ cc="clang --target=x86_64-unknown-freebsd15.0 -std=gnu11 -O2 -w -static -nostdli
 	-fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -fno-pie -ffunction-sections \
 	-fdata-sections -fuse-ld=lld -Wl,--gc-sections -Wl,-s -Wl,-z,norelro"
 
-# rifle in /bin, a link a tool
+# rifle in /bin, a link a tool; *.debug: the same, unstripped, for crash addresses
 $cc -o "$r/bin/rifle" "$src/rifle/rifle.c"
+${cc% -Wl,-s*} -Wl,-z,norelro -Wl,--gc-sections -o "$out/rifle.debug" "$src/rifle/rifle.c"
 for t in sh $(sed -n 's/^    { "\([^"]*\)", t_.*/\1/p' "$src/rifle/rifle.c"); do
 	[ "$t" = rifle ] || ln -sf rifle "$r/bin/$t"
 done
 
 # mag: the package manager, winchester as /sbin/init, svc
 $cc -o "$r/usr/bin/mag" "$src/mag/mag.c"
+${cc% -Wl,-s*} -Wl,-z,norelro -Wl,--gc-sections -o "$out/mag.debug" "$src/mag/mag.c"
 ln -s ../usr/bin/mag "$r/sbin/init"
 ln -s mag "$r/usr/bin/winchester"
 ln -s mag "$r/usr/bin/svc"
@@ -64,6 +66,10 @@ set vfs.root.mountfrom.options=rw
 load /boot/kernel/kernel
 boot
 EOF
+# a check reads the serial console: make it the one /dev/console writes to
+[ -n "$CHECK" ] && sed -i 's/^load /set boot_multicons=YES\nset boot_serial=YES\nset init_path=\/sbin\/init-shim\nset machdep.uprintf_signal=1\nload /' "$r/boot/loader.rc"
+[ -n "$CHECK" ] && clang --target=x86_64-unknown-freebsd15.0 -static -nostdlib -ffreestanding -fno-stack-protector \
+	-O2 -fuse-ld=lld -Wl,-e,_start -o "$r/sbin/init-shim" "$here/tools/init-shim.c"
 
 # /etc
 printf 'root:x:0:0:root:/root:/bin/sh\n' >"$r/etc/passwd"

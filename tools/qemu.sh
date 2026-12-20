@@ -19,7 +19,7 @@ if [ -n "$INTERACTIVE" ]; then exec qemu-system-x86_64 "$@" -serial stdio; fi
 log=$out/console.log
 mon=$out/monitor.sock
 rm -f "$log" "$mon" "$out/screen.ppm"
-timeout 240 qemu-system-x86_64 "$@" -display none -serial file:"$log" \
+timeout ${TIMEOUT:-240} qemu-system-x86_64 "$@" -display none -serial file:"$log" \
 	-monitor unix:"$mon",server,nowait &
 q=$!
 i=0
