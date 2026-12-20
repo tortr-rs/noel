@@ -161,6 +161,7 @@ struct fb_info {
 
 int fbd_list(void);
 int fbd_register(struct fb_info *);
+int fbd_register_quiet(struct fb_info *);
 int fbd_unregister(struct fb_info *);
 
 static inline int

@@ -176,3 +176,13 @@ vt_efifb_fini(struct vt_device *vd, void *softc)
 	vt_fb_fini(vd, softc);
 	pmap_unmapdev((void *)info->fb_vbase, info->fb_size);
 }
+
+/* Noel: the EFI framebuffer as /dev/fb0 too, for con. */
+static void
+vt_efifb_fbd(void *arg __unused)
+{
+
+	if (local_info.fb_pbase != 0)
+		fbd_register_quiet(&local_info);
+}
+SYSINIT(vt_efifb_fbd, SI_SUB_DRIVERS, SI_ORDER_ANY, vt_efifb_fbd, NULL);

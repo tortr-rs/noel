@@ -226,6 +226,20 @@ fbd_find(struct fb_info* info)
 	return (NULL);
 }
 
+/*
+ * Noel: /dev/fbN for a framebuffer that already has the console (efifb),
+ * kept off fb_list so a DRM driver coming later still takes the console.
+ */
+int
+fbd_register_quiet(struct fb_info *info)
+{
+	struct fb_list_entry *entry;
+
+	entry = malloc(sizeof(*entry), M_DEVBUF, M_WAITOK | M_ZERO);
+	entry->fb_info = info;
+	return (fb_init(entry, framebuffer_dev_unit++));
+}
+
 int
 fbd_register(struct fb_info* info)
 {
