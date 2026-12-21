@@ -9,6 +9,8 @@ obj=${NOEL_OBJ:-$HOME/obj-noel}
 arch=${1:-amd64}
 [ $# -gt 0 ] && shift
 [ $# -gt 0 ] || set -- kernel-toolchain buildkernel
+# ./build.sh amd64 wine: Wine from wine/, natively for Noel (tools/wine.sh)
+[ "$*" = wine ] && exec "$here/tools/wine.sh"
 
 # buildenv refuses -j: give the shell inside it its own.
 jobs=-j$(nproc)

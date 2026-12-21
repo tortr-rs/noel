@@ -58,7 +58,7 @@ grep -qx /usr/lib/rifle/sh "$r/etc/shells" || echo /usr/lib/rifle/sh >>"$r/etc/s
 
 # Wine, upstream from ~/src/noel/wine built from source, installed in $obj/wine-install: in /usr/local,
 # where imgact_pe's interpreter (kern.chamesle.pe_interpreter) is /usr/local/bin/wine
-[ -d "$obj/wine-install/usr/local" ] && cp -a "$obj/wine-install/usr/local/." "$r/usr/local/"
+[ -d "$obj/wine-install/usr/local" ] && cp -a --remove-destination "$obj/wine-install/." "$r/"	# and its FreeBSD libraries
 
 # GPU modules (tools/gpu.sh) and firmware (tools/firmware.sh)
 [ -d "$obj/gpu" ] && cp "$obj"/gpu/*.ko "$r/boot/modules/" && "$tools/kldxref" "$r/boot/modules"
