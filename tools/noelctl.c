@@ -106,7 +106,15 @@ opendisk(const char *d, int wr, uint64_t *sectors)
 	int fd;
 
 	snprintf(path, sizeof path, "%s%s", d[0] == '/' ? "" : "/dev/", d);
-	if ((fd = open(path, wr ? O_RDWR : O_RDONLY)) < 0)
+	fd = open(path, wr ? O_RDWR : O_RDONLY);
+	if (fd < 0 && wr && errno == EPERM) {
+		/* GEOM keeps writers off a disk it has in use: kern.geom.debugflags 16 lets this one through */
+		int on = 16;
+
+		sys6(SYS___sysctlbyname, (long)"kern.geom.debugflags", 20, 0, 0, (long)&on, sizeof on);
+		fd = open(path, O_RDWR);
+	}
+	if (fd < 0)
 		die(path);
 	if (ioctl(fd, DIOCGSECTORSIZE, &ssz) < 0 || ioctl(fd, DIOCGMEDIASIZE, &sz) < 0) {
 		struct stat st;	/* an image file */

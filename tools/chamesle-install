@@ -65,7 +65,9 @@ inroot() { chroot /mnt "$@" >> $log 2>&1; }
 (
 	step "Partitioning $disk"
 	noelctl gpt "$disk" 64 >> $log 2>&1 || exit 1
-	sleep 1
+	# the kernel reads the new table when the disk is closed: a moment on a real NVMe
+	n=0
+	while [ ! -e "/dev/${disk}p2" ] && [ $n -lt 10 ]; do sleep 1; n=$((n + 1)); done
 	[ -e "/dev/${disk}p2" ] || { echo "/dev/${disk}p2 did not appear" >> $log; exit 1; }
 	step "Copying the boot partition"
 	dd if="/dev/${src}p1" of="/dev/${disk}p1" bs=1048576 >> $log 2>&1 || exit 1
