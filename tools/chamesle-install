@@ -20,7 +20,7 @@ case $km in *-*) xkb="${km%%-*} ${km#*-}";; *) xkb=$km;; esac
 case $km in gb) km=uk;; us-dvorak) km=us.dvorak;; esac
 kbdcontrol -l "$km" < /dev/ttyv0 2>/dev/null
 
-# the disks: the stick Chamesle runs from (its GPT has noelroot) is the source, the rest can be installed on
+# the disks: the stick Chamesle runs from (its root is noellive) is the source, the rest can be installed on
 src= disks=
 while read -r n num unit mark; do
 	if [ "$mark" = chamesle ] && [ -z "$src" ]; then src=$n; else disks="$disks $n '$num $unit'"; fi
@@ -79,6 +79,8 @@ inroot() { chroot /mnt "$@" >> $log 2>&1; }
 	sync
 	mkdir -p /mnt
 	noelctl mount "/dev/${disk}p2" /mnt >> $log 2>&1 || exit 1
+	# the installed root is noelroot, the stick's noellive
+	sed -i 's|gpt/noellive|gpt/noelroot|' /mnt/boot/loader.rc
 
 	step "Setting the passwords and the user"
 	echo "root:$rootpw" | inroot chpasswd || exit 1

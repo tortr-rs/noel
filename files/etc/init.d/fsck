@@ -1,0 +1,7 @@
+#!/sbin/openrc-run
+# Noel's kernel will not mount a dirty UFS root read-write: there is nothing for a boot fsck to do
+description="file system checks (Noel: the kernel's)"
+
+start() {
+	return 0
+}

@@ -44,7 +44,7 @@ mkdir -p "$r/var/empty" "$r/var/db"
 lv() { l=$1; shift; for s; do ln -sf "/etc/init.d/$s" "$r/etc/runlevels/$l/$s"; done; }
 # Linux-only: devtmpfs, eudev, the RTC, modprobe, Linux's sysctl and random, nftables, dhcpcd, iwd
 for s in devfs dmesg udev udev-trigger udev-settle udev-postmount hwclock modules sysctl seedrng swap \
-	loadkeys nftables dhcpcd iwd; do
+	loadkeys nftables dhcpcd iwd syslog; do
 	rm -f "$r"/etc/runlevels/*/"$s"
 done
 lv sysinit noel-fs
@@ -68,10 +68,14 @@ find "$kern/modules" -name '*.ko' -exec cp {} "$r/boot/kernel/" \;
 "$tools/kldxref" "$r/boot/kernel"
 cat >"$r/boot/loader.rc" <<EOF
 set console="efi"
+set boot_serial=NO
+set boot_multicons=NO
+set hw.uart.console=""
 set autoboot_delay=0
-set vfs.root.mountfrom=ufs:/dev/gpt/noelroot
+set vfs.root.mountfrom=ufs:/dev/gpt/noellive
 set vfs.root.mountfrom.options=rw
 set kern.elf64.fallback_brand=3
+set compat.linux.debug=0
 load /boot/kernel/kernel
 load /boot/kernel/linux_common.ko
 load /boot/kernel/linux64.ko
@@ -79,6 +83,9 @@ load /boot/kernel/linprocfs.ko
 load /boot/kernel/linsysfs.ko
 boot
 EOF
+
+# OpenRC's boot on the screen: busybox init's console output does not reach it on Noel
+sed -i 's|^\(::[a-z]*:/sbin/openrc [a-z]*\)$|\1 >/dev/ttyv0 2>\&1|' "$r/etc/inittab"
 
 # Noel's consoles are ttyv0 to ttyv5 (vt speaks xterm), its serial port ttyu0
 sed -i '/^tty[1-6]::/d; s/ttyS0/ttyu0/g' "$r/etc/inittab"
@@ -96,10 +103,10 @@ set default=0
 set timeout=3
 menuentry "Chamesle t1 (Noel 1.0.0)" {
     chainload /EFI/noel/loader.efi
-    options module_path=/boot/kernel
 }
-menuentry "Chamesle t1 (Noel 1.0.0), with GPU drivers" {
+menuentry "Chamesle t1 (Noel 1.0.0), without GPU drivers" {
     chainload /EFI/noel/loader.efi
+    options module_path=/boot/kernel
 }
 menuentry "Chamesle t1 (Noel 1.0.0), single user" {
     chainload /EFI/noel/loader.efi
@@ -112,5 +119,5 @@ EOF
 chmod -R u+r "$r"	# setuid programs with no read bit (bbsuid): the spec keeps their modes
 "$tools/makefs" -t ffs -B little -o version=2 -b 25% -f 25% -F "$out/root.mtree" "$out/root.ufs" "$r"
 "$tools/makefs" -t msdos -o fat_type=16 -s 64m "$out/esp.img" "$out/esp"
-"$tools/mkimg" -s gpt -p efi:="$out/esp.img" -p freebsd-ufs/noelroot:="$out/root.ufs" -o "$img"
+"$tools/mkimg" -s gpt -p efi:="$out/esp.img" -p freebsd-ufs/noellive:="$out/root.ufs" -o "$img"
 ls -l "$img"

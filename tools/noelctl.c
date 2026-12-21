@@ -6,7 +6,7 @@
  *   noelctl boot DISK	a UEFI entry "Chamesle" for DISK's ESP,
  *				first in BootOrder
  *   noelctl list		the disks: name, size, and "chamesle" on
- *				the one with a noelroot partition
+ *				the live stick (a noellive partition)
  *   noelctl mount DEV DIR [TYPE]	mount a file system, UFS by default
  *   noelctl umount DIR
  *   noelctl ro | rw	remount / read-only or read-write
@@ -345,7 +345,7 @@ list(void)
 					for (c = 0; c < 36 && e[j].name[c]; c++)
 						label[c] = (char)e[j].name[c];
 					label[c] = 0;
-					if (!strcmp(label, "noelroot"))
+					if (!strcmp(label, "noellive"))
 						ours = 1;
 				}
 			printf("%s%d\t%.1f GB%s\n", kinds[k], i, (double)sz / 1e9, ours ? "\tchamesle" : "");

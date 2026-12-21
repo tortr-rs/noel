@@ -1,0 +1,13 @@
+#!/sbin/openrc-run
+# Noel's root: the kernel mounts it; remounting it read-write is noelctl's (Linux's mount cannot remount UFS)
+description="the root read-write"
+
+depend() {
+	keyword -prefix
+}
+
+start() {
+	ebegin "Remounting / read-write"
+	noelctl rw
+	eend $?
+}

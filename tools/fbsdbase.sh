@@ -37,5 +37,5 @@ while [ -n "$todo" ]; do
 done
 mkdir -p "$s/usr/share/vt" "$s/etc"
 cp -R root/usr/share/vt/keymaps "$s/usr/share/vt/"
-cp root/etc/dhclient.conf "$s/etc/" 2>/dev/null || :
+cp root/etc/dhclient.conf root/etc/pf.os "$s/etc/" 2>/dev/null || :
 echo "staged: $(echo $done | wc -w) files"
