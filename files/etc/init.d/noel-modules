@@ -1,0 +1,14 @@
+#!/sbin/openrc-run
+# kernel modules by kldload: the GPU and Wi-Fi drivers of /etc/conf.d/noel-modules
+description="load Noel's kernel modules"
+
+depend() {
+	need noel-fs
+	before net
+}
+
+start() {
+	ebegin "Loading modules: $modules"
+	noelctl kldload $modules
+	eend 0
+}

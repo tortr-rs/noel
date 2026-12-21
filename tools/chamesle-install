@@ -1,71 +1,116 @@
 #!/bin/sh
-# chamesle-install: install Chamesle t1 (Noel 1.0.0) on a disk. The disk gets a
-# new GPT: a 64 MB ESP and a UFS root, "noelroot", on the rest. The ESP and the
-# root of the disk Chamesle booted from are copied onto it, /etc/fstab is
-# written, and a UEFI boot entry is made. Everything on that disk is lost.
-#
-#   chamesle-install            asks
-#   chamesle-install nvd0       installs on /dev/nvd0
-die() { echo "chamesle-install: $*" >&2; exit 1; }
+# chamesle-install: Chamesle's installer, on Noel. the same questions in dialog boxes; it takes a whole disk, gives
+# it a GPT (the ESP and the UFS root, noelroot), copies this stick's ESP and root onto it, then sets up the new root
+# with what you chose and makes the UEFI entry. noelctl (native) does the GPT, the mounts and the entry. the copy
+# carries the ESP with mag-boot (BOOTX64.EFI) and the root with /boot/kernel, /boot/modules and /boot/firmware.
+umask 022   # root's umask is 077 on Chamesle: the new system's directories must not come out 0700
+die() { clear; echo "chamesle-install: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "needs root"
+command -v dialog >/dev/null || die "dialog is not installed"
+T="Chamesle"
+d() { dialog --stdout --backtitle "$T installer" "$@"; }
+msg() { d --msgbox "$1" 0 0; }
+log=/var/log/chamesle-install.log
 
-# a disk's GPT entries as text: the names are UTF-16, the NULs go
-names() { dd if="/dev/$1" bs=512 skip=2 count=32 2>/dev/null | tr -d '\000'; }
+km=$(d --default-item us --menu "The keyboard" 0 0 8 \
+	us "US (QWERTY)" fr "French (AZERTY)" de "German (QWERTZ)" gb "British" es "Spanish" it "Italian" \
+	be "Belgian (AZERTY)" pt "Portuguese" ch-fr "Swiss French" us-dvorak "Dvorak" pl "Polish") || die "left"
+case $km in *-*) xkb="${km%%-*} ${km#*-}";; *) xkb=$km;; esac
+case $km in gb) km=uk;; be|pt) km=$km-latin1;; ch-fr) km=fr_CH;; us-dvorak) km=dvorak;; pl) km=pl2;; esac
 
-src=
-disks=
-for d in /dev/nvd[0-9] /dev/nda[0-9] /dev/ada[0-9] /dev/da[0-9] /dev/vtbd[0-9]; do
-	[ -e "$d" ] || continue
-	d=${d#/dev/}
-	if [ -z "$src" ] && names "$d" | grep -q noelroot; then src=$d; else disks="$disks $d"; fi
-done
-[ -n "$src" ] || die "cannot find the disk Chamesle booted from"
-[ -n "$disks" ] || die "there is no other disk to install on"
+# the disks: the stick Chamesle runs from (its GPT has noelroot) is the source, the rest can be installed on
+src= disks=
+while read -r n num unit mark; do
+	if [ "$mark" = chamesle ] && [ -z "$src" ]; then src=$n; else disks="$disks $n '$num $unit'"; fi
+done <<EOF
+$(noelctl list)
+EOF
+[ -n "$src" ] || die "cannot find the disk Chamesle runs from"
+[ -n "$disks" ] || die "there is no disk to install on"
+disk=$(eval d --menu "'Which disk? Everything on it will be erased.'" 0 0 8 "$disks") || die "left"
 
-dst=$1
-if [ -z "$dst" ]; then
-	echo "Chamesle is on $src. Disks it can go on:"
-	for d in $disks; do echo "  $d"; done
-	printf 'which one? '
-	read dst
-fi
-dst=${dst#/dev/}
-case " $disks " in *" $dst "*) ;; *) die "$dst: not one of:$disks" ;; esac
+wifi=$(d --menu "The network on the installed system" 0 0 8 \
+	dhcp "a cable, DHCP at boot (noel-net)" \
+	none "none") || die "left"
 
-printf 'everything on %s will be erased. type yes: ' "$dst"
-read ok
-[ "$ok" = yes ] || die "not done"
+host=$(d --inputbox "The host name" 0 0 chamesle) || die "left"
+host=$(echo "$host" | tr -cd 'a-zA-Z0-9-')
+[ -n "$host" ] || host=chamesle
 
-echo "partitioning $dst"
-chamesle-disk gpt "$dst" 64 || die "the GPT could not be written"
-sleep 1
-[ -e "/dev/${dst}p2" ] || die "/dev/${dst}p2 did not appear"
+pw() {
+	while :; do
+		a=$(d --insecure --passwordbox "$1" 0 0) || die "left"
+		b=$(d --insecure --passwordbox "$1, again" 0 0) || die "left"
+		[ -n "$a" ] && [ "$a" = "$b" ] && { echo "$a"; return; }
+		msg "They are not the same, or empty. Again."
+	done
+}
+rootpw=$(pw "The root password")
+user=$(d --inputbox "Your user name (empty for none)" 0 0) || die "left"
+user=$(echo "$user" | tr -cd 'a-z0-9_-')
+[ -n "$user" ] && userpw=$(pw "The password of $user")
 
-echo "copying the ESP"
-dd if="/dev/${src}p1" of="/dev/${dst}p1" bs=1048576 2>/dev/null || die "the ESP copy failed"
+d --yesno "Install now?\n\n  disk        $disk (ERASED)\n  Chamesle    t1, Noel 1.0.0\n  keyboard    $km\n  network     $wifi\n  host name   $host\n  user        ${user:-none}" 0 0 || die "nothing was changed"
 
-# the root is copied read-only, so the copy is a clean file system
-echo "copying the root"
-chamesle-disk ro || die "cannot make / read-only for the copy"
-dd if="/dev/${src}p2" of="/dev/${dst}p2" bs=1048576 2>/dev/null
-r=$?
-chamesle-disk rw
-[ $r = 0 ] || die "the root copy failed"
-sync
+step() { echo "==> $1" >> $log; d --infobox "$1" 3 60; }
+inroot() { chroot /mnt "$@" >> $log 2>&1; }
+: > $log
+(
+	step "Partitioning $disk"
+	noelctl gpt "$disk" 64 >> $log 2>&1 || exit 1
+	sleep 1
+	[ -e "/dev/${disk}p2" ] || { echo "/dev/${disk}p2 did not appear" >> $log; exit 1; }
+	step "Copying the boot partition"
+	dd if="/dev/${src}p1" of="/dev/${disk}p1" bs=1048576 >> $log 2>&1 || exit 1
+	# the root goes over read-only, so the copy is a clean file system
+	step "Copying Chamesle (a few minutes)"
+	noelctl ro >> $log 2>&1 || exit 1
+	dd if="/dev/${src}p2" of="/dev/${disk}p2" bs=1048576 >> $log 2>&1
+	r=$?
+	noelctl rw >> $log 2>&1
+	[ $r = 0 ] || exit 1
+	sync
+	mkdir -p /mnt
+	noelctl mount "/dev/${disk}p2" /mnt >> $log 2>&1 || exit 1
 
-mkdir -p /mnt
-chamesle-disk mount "/dev/${dst}p2" /mnt || die "cannot mount the new root"
-cat >/mnt/etc/fstab <<EOF
+	step "Setting the passwords and the user"
+	echo "root:$rootpw" | inroot chpasswd || exit 1
+	if [ -n "$user" ]; then
+		inroot adduser -D -s /bin/mksh "$user" || exit 1
+		echo "$user:$userpw" | inroot chpasswd || exit 1
+		for g in wheel video input audio netdev; do inroot addgroup "$user" $g; done
+	fi
+	echo "$host" > /mnt/etc/hostname
+	printf '127.0.0.1\tlocalhost %s\n::1\t\tlocalhost %s\n' "$host" "$host" > /mnt/etc/hosts
+	# a login on the consoles of the installed system, not root's shell
+	sed -i 's/agetty --autologin root /agetty /' /mnt/etc/inittab
+
+	step "Turning on the services"
+	case $wifi in
+	dhcp) inroot rc-update add noel-net default;;
+	none) inroot rc-update del noel-net default;;
+	esac
+	# the console keymap, for when Noel's vt takes keymaps: loadkeys is Linux's
+	echo "keymap=\"$km\"" > /mnt/etc/conf.d/keymap
+	mkdir -p /mnt/etc/X11/xorg.conf.d
+	set -- $xkb
+	printf 'Section "InputClass"\n\tIdentifier "keyboard"\n\tMatchIsKeyboard "on"\n\tOption "XkbLayout" "%s"\n%bEndSection\n' "$1" \
+		"${2:+\tOption \"XkbVariant\" \"$2\"\n}" > /mnt/etc/X11/xorg.conf.d/00-keyboard.conf
+	cat > /mnt/etc/fstab <<F
 # device		mount		type	options	dump	pass
 /dev/gpt/noelroot	/		ufs	rw	1	1
 /dev/gpt/efiboot	/boot/efi	msdosfs	rw,noauto	0	0
-EOF
-mkdir -p /mnt/boot/efi
-sync
-chamesle-disk umount /mnt
+F
+	mkdir -p /mnt/boot/efi
 
-echo "making the UEFI boot entry"
-chamesle-disk boot "$dst" ||
-	echo "no boot entry (no EFI runtime?): the firmware still finds EFI/BOOT/BOOTX64.EFI on $dst"
-sync
-echo "done. take the stick out and boot from $dst."
+	step "Making the UEFI boot entry"
+	noelctl boot "$disk" >> $log 2>&1 ||
+		echo "no UEFI entry: the firmware still finds EFI/BOOT/BOOTX64.EFI on $disk" >> $log
+	cp $log /mnt/var/log/ 2>/dev/null
+	sync
+	noelctl umount /mnt >> $log 2>&1
+	exit 0
+) || { d --title "It failed" --textbox $log 0 0; die "the install failed, the log is $log"; }
+
+d --yesno "Chamesle is installed on $disk.\n\nTake out the USB stick and reboot?" 0 0 && reboot
+clear

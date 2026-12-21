@@ -1,0 +1,14 @@
+#!/sbin/openrc-run
+# a wired address by DHCP (noelctl dhcp), in the background so the boot does not wait for a cable
+description="DHCP on the Ethernet interfaces"
+
+depend() {
+	need noel-modules
+	provide net
+}
+
+start() {
+	ebegin "DHCP on ${interface:-the Ethernet interfaces}"
+	( noelctl dhcp $interface >/var/log/noel-net.log 2>&1 & )
+	eend 0
+}

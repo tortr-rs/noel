@@ -1,0 +1,15 @@
+#!/sbin/openrc-run
+# Noel's file systems for Linux programs: /proc and /sys (devfs is the kernel's own, on /dev)
+description="linprocfs on /proc, linsysfs on /sys"
+
+depend() {
+	provide dev-mount procfs sysfs
+	keyword -prefix
+}
+
+start() {
+	ebegin "Mounting /proc and /sys"
+	grep -qs ' /proc ' /proc/mounts || mount -t linprocfs linprocfs /proc
+	grep -qs ' /sys ' /proc/mounts || mount -t linsysfs linsysfs /sys
+	eend 0
+}

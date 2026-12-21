@@ -25,6 +25,30 @@ unshare -Ur cp -a "${ISOROOT:-$obj/isoroot/root}" "$r"	# root of a user namespac
 rm -rf "$r"/boot/* "$r"/lib/modules "$r"/lib/firmware
 mkdir -p "$r/boot/kernel" "$r/boot/modules" "$r/boot/firmware"
 
+# what Noel needs underneath, in place of what only works on Linux: noelctl (native: the
+# GPT, mounts, the UEFI entry, kldload, DHCP), the installer on it, and OpenRC services
+cc="clang --target=x86_64-unknown-freebsd15.0 -std=gnu11 -O2 -w -static -nostdlib -ffreestanding \
+	-fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -fno-pie -ffunction-sections \
+	-fdata-sections -fuse-ld=lld -Wl,--gc-sections -Wl,-s -Wl,-z,norelro"
+$cc -I"$src/mag" -o "$r/usr/bin/noelctl" "$here/tools/noelctl.c"
+install -m 755 "$here/tools/chamesle-install" "$r/usr/bin/chamesle-install"
+cp -R "$here/files/." "$r/"
+lv() { l=$1; shift; for s; do ln -sf "/etc/init.d/$s" "$r/etc/runlevels/$l/$s"; done; }
+# Linux-only: devtmpfs, eudev, the RTC, modprobe, Linux's sysctl and random, nftables, dhcpcd, iwd
+for s in devfs dmesg udev udev-trigger udev-settle udev-postmount hwclock modules sysctl seedrng swap \
+	loadkeys nftables dhcpcd iwd; do
+	rm -f "$r"/etc/runlevels/*/"$s"
+done
+lv sysinit noel-fs
+lv boot noel-modules
+lv default noel-net
+printf '\nrc_verbose="YES"\n' >>"$r/etc/rc.conf"
+# root's shell is rifle's sh: rifle is sh when its name is
+mkdir -p "$r/usr/lib/rifle"
+ln -sf /usr/bin/rifle "$r/usr/lib/rifle/sh"
+sed -i 's|^\(root:[^:]*:0:0:[^:]*:/root:\).*|\1/usr/lib/rifle/sh|' "$r/etc/passwd"
+grep -qx /usr/lib/rifle/sh "$r/etc/shells" || echo /usr/lib/rifle/sh >>"$r/etc/shells"
+
 # GPU modules (tools/gpu.sh) and firmware (tools/firmware.sh)
 [ -d "$obj/gpu" ] && cp "$obj"/gpu/*.ko "$r/boot/modules/" && "$tools/kldxref" "$r/boot/modules"
 [ -d "$obj/firmware" ] && cp -R "$obj/firmware/." "$r/boot/firmware/"
@@ -43,6 +67,8 @@ set kern.elf64.fallback_brand=3
 load /boot/kernel/kernel
 load /boot/kernel/linux_common.ko
 load /boot/kernel/linux64.ko
+load /boot/kernel/linprocfs.ko
+load /boot/kernel/linsysfs.ko
 boot
 EOF
 
