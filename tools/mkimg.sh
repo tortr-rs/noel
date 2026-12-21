@@ -20,9 +20,8 @@ rm -rf "$out/root" "$out/esp"
 mkdir -p "$out"
 umask 022
 r=$out/root
-for d in bin sbin etc/winchester/enabled etc/sv/con etc/systemd/system etc/chamesle dev proc sys tmp run \
-	var/log var/lib/mag root boot/kernel usr/bin usr/local/bin usr/share/fonts \
-	compat/linux/proc compat/linux/sys compat/linux/dev; do
+for d in bin sbin etc/winchester/enabled etc/systemd/system etc/chamesle dev proc sys tmp run \
+	var/log var/lib/mag root boot/kernel usr/bin usr/local/bin usr/share/fonts; do
 	mkdir -p "$r/$d"
 done
 chmod 1777 "$r/tmp"
@@ -46,36 +45,23 @@ ln -s ../usr/bin/mag "$r/sbin/init"
 ln -s mag "$r/usr/bin/winchester"
 ln -s mag "$r/usr/bin/svc"
 
-# con, and a font for it
+# con, a command (the console is vt's ttyv0), and a font for it
 $cc -o "$r/usr/local/bin/con" "$src/con/con.c"
 cp "$font-Regular.ttf" "$font-Bold.ttf" "$r/usr/share/fonts/"
 
-
-# Linux programs staged by mag (MAG_ROOT=$obj/compat-linux mag install wine ...), with links by name
-if [ -d "$obj/compat-linux/usr/bin" ]; then
-	cp -a "$obj/compat-linux/." "$r/compat/linux/"
-	rm -rf "$r/compat/linux/var/cache/mag"		# mag's downloads
-	for f in "$r"/compat/linux/usr/bin/*; do
-		b=${f##*/}
-		[ -e "$r/usr/local/bin/$b" ] || [ -L "$r/usr/local/bin/$b" ] || ln -s "/compat/linux/usr/bin/$b" "$r/usr/local/bin/$b"
-	done
-fi
-
-# a Linux program, for the Linuxulator
-mkdir -p "$r/compat/linux/usr/bin"
-clang --target=x86_64-linux-gnu -static -nostdlib -ffreestanding -fno-stack-protector -O2 -fuse-ld=lld \
-	-Wl,-e,_start -Wl,-s -o "$r/compat/linux/usr/bin/linux-hello" "$here/tools/linux-hello.c"
-ln -sf /compat/linux/usr/bin/linux-hello "$r/usr/local/bin/linux-hello"
+# the installer, and chamesle-disk for the GPT, the mounts and the UEFI entry
+install -m 755 "$here/tools/chamesle-install" "$r/bin/chamesle-install"
+$cc -I"$src/mag" -o "$r/bin/chamesle-disk" "$here/tools/chamesle-disk.c"
 
 # GPU modules (tools/gpu.sh) and firmware (tools/firmware.sh), loaded by winchester
 mkdir -p "$r/boot/modules" "$r/boot/firmware"
 [ -d "$obj/gpu" ] && cp "$obj"/gpu/*.ko "$r/boot/modules/" && "$tools/kldxref" "$r/boot/modules"
 [ -d "$obj/firmware" ] && cp -R "$obj/firmware/." "$r/boot/firmware/"
 cat >"$r/etc/winchester/modules" <<'EOF'
-# loaded at boot by winchester, a module a line. off for now: with them the
-# screen goes from efifb to DRM, and con on the T480 stayed black
-#i915kms
-#nvidia-drm
+# loaded at boot by winchester, a module a line. they are in /boot/modules,
+# which only the boot entry "with GPU drivers" puts in the module path
+i915kms
+nvidia-drm
 EOF
 
 # Noel
@@ -83,7 +69,7 @@ cp "$kern/kernel" "$r/boot/kernel/"
 find "$kern/modules" -name '*.ko' -exec cp {} "$r/boot/kernel/" \;
 "$tools/kldxref" "$r/boot/kernel"
 cat >"$r/boot/loader.rc" <<EOF
-set console="comconsole efi"
+set console="efi"
 set autoboot_delay=0
 set vfs.root.mountfrom=ufs:/dev/gpt/noelroot
 set vfs.root.mountfrom.options=rw
@@ -91,9 +77,9 @@ load /boot/kernel/kernel
 boot
 EOF
 # a check reads the serial console: make it the one /dev/console writes to
-[ -n "$CHECK" ] && sed -i 's/^load /set boot_multicons=YES\nset boot_serial=YES\nset init_path=\/sbin\/init-shim\nload /' "$r/boot/loader.rc"
+[ -n "$CHECK" ] && sed -i 's/^set console=.*/set console="comconsole efi"/; s/^load /set boot_multicons=YES\nset boot_serial=YES\nset init_path=\/sbin\/init-shim\nload /' "$r/boot/loader.rc"
 # without Wine, a check sees imgact_pe hand the .exe to echo
-[ -n "$CHECK" ] && [ ! -e "$r/compat/linux/usr/bin/wine" ] && sed -i 's/^load /set kern.chamesle.pe_interpreter=\/bin\/echo\nload /' "$r/boot/loader.rc"
+[ -n "$CHECK" ] && sed -i 's/^load /set kern.chamesle.pe_interpreter=\/bin\/echo\nload /' "$r/boot/loader.rc"
 # a Windows program in name only: MZ, e_lfanew 0x40, PE\0\0 (a check runs it through imgact_pe)
 [ -n "$CHECK" ] && printf 'MZ%58s\100\0\0\0PE\0\0' '' | tr ' ' '\0' >"$r/root/hello.exe" && chmod 755 "$r/root/hello.exe"
 [ -n "$CHECK" ] && clang --target=x86_64-unknown-freebsd15.0 -static -nostdlib -ffreestanding -fno-stack-protector \
@@ -103,18 +89,23 @@ EOF
 printf 'root:x:0:0:root:/root:/bin/sh\n' >"$r/etc/passwd"
 printf 'wheel:x:0:root\ntty:x:4:\n' >"$r/etc/group"
 echo chamesle >"$r/etc/hostname"
-printf 'PATH=/bin:/usr/bin:/usr/local/bin\n' >"$r/etc/profile"
-cat >"$r/etc/sv/con/run" <<'EOF'
-#!/bin/sh
-exec /usr/local/bin/con -v 1 /bin/sh
+printf 'PATH=/bin:/usr/bin:/usr/local/bin\nexport TERM=xterm HOME=/root USER=root LOGNAME=root\n' >"$r/etc/profile"
+# rifle's sh on vt's ttyv0: winchester gives it a session, ttyv0 as its
+# controlling terminal and as fds 0-2, and starts it again when it exits
+cat >"$r/etc/systemd/system/console.service" <<'EOF'
+[Unit]
+Description=rifle's sh on ttyv0
+
+[Service]
+ExecStart=/bin/sh -l
+StandardInput=tty
+TTYPath=/dev/ttyv0
+WorkingDirectory=/root
+Environment=TERM=xterm HOME=/root USER=root LOGNAME=root
+Restart=always
 EOF
-chmod 755 "$r/etc/sv/con/run"
-ln -s /etc/sv/con "$r/etc/winchester/enabled/con"
-# CON_DEBUG=1: con logs its keys and its pty on the serial port, even in a normal image
-[ -n "$CON_DEBUG" ] && printf '#!/bin/sh\nexport CON_DEBUG=1\nexec /usr/local/bin/con -v 1 /bin/sh 2>/dev/ttyu0\n' >"$r/etc/sv/con/run"
+ln -s /etc/systemd/system/console.service "$r/etc/winchester/enabled/console"
 if [ -n "$CHECK" ]; then
-	# con says what the keyboard sends, on the serial console
-	printf '#!/bin/sh\nexport CON_DEBUG=1\nexec /usr/local/bin/con -v 1 /bin/sh 2>/dev/console\n' >"$r/etc/sv/con/run"
 	cp "$here/tools/noel-check.sh" "$r/etc/noel-check.sh"
 	cat >"$r/etc/systemd/system/noel-check.service" <<'EOF'
 [Unit]

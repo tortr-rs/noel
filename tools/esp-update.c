@@ -5,8 +5,8 @@
  * /boot/mag.cfg, takes away the kernel and loader.rc that made the loader
  * pick the ESP (so the next boot is a normal one) and reboots.
  *
- *	/update/newcon	-> /usr/local/bin/con
- *	/update/newmag	-> /usr/bin/mag
+ * What changes is /update/update.sh, run with the stick's rifle; the UFS root
+ * is at /mnt then.
  */
 
 #define	SYS_read	3
@@ -19,6 +19,10 @@
 #define	SYS_reboot	55
 #define	SYS_fsync	95
 #define	SYS_nmount	378
+#define	SYS_fork	2
+#define	SYS_wait4	7
+#define	SYS_execve	59
+#define	SYS_exit	1
 
 #define	O_RDONLY	0
 #define	O_WRONLY	1
@@ -125,8 +129,22 @@ _start(void)
 		for (;;)
 			;
 	}
-	copy("/update/newcon", "/mnt/usr/local/bin/con");
-	copy("/update/newmag", "/mnt/usr/bin/mag");
+	/* the rest is a rifle sh script, run with the stick's own rifle */
+	{
+		static char *argv[] = { "sh", "/update/update.sh", 0 };
+		static char *envp[] = { "PATH=/mnt/bin", 0 };
+		int st = 0;
+
+		if (sys(SYS_fork, 0, 0, 0) == 0) {
+			sys(SYS_execve, (long)"/mnt/bin/rifle", (long)argv, (long)envp);
+			sys(SYS_exit, 127, 0, 0);
+		}
+		sys(SYS_wait4, -1, (long)&st, 0);
+		if (st != 0) {
+			say("update: ", "update.sh failed");
+			failed = 1;
+		}
+	}
 	sys(SYS_unmount, (long)"/mnt", 0, 0);
 	if (failed) {
 		say("update: ", "something failed (above); mag.cfg left as it is");

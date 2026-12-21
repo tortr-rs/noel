@@ -19,6 +19,20 @@ $cc -Wl,-e,_start -o "$esp/update/init" "$here/tools/esp-update.c"
 $cc -o "$esp/update/newcon" "$src/con/con.c"
 $cc -o "$esp/update/newmag" "$src/mag/mag.c"
 cp "$kern/kernel" "$esp/boot/kernel/kernel"
+cp "$here/tools/chamesle-install" "$esp/update/chamesle-install"
+cat >"$esp/update/update.sh" <<'EOT'
+# run by esp-update.c with the stick's rifle; the UFS root is /mnt
+cp /update/newcon /mnt/usr/local/bin/con || exit 1
+cp /update/newmag /mnt/usr/bin/mag || exit 1
+cp /update/chamesle-install /mnt/bin/chamesle-install && chmod 755 /mnt/bin/chamesle-install || exit 1
+for f in /mnt/usr/local/bin/*; do
+	case $(readlink "$f") in /compat/linux/*) rm -f "$f" ;; esac
+done
+echo "update: removing /compat/linux"
+rm -rf /mnt/compat/linux
+mkdir -p /mnt/compat
+sync
+EOT
 sed -n '/^set default=0$/,/^EOF$/p' "$here/tools/mkimg.sh" | sed '$d' >"$esp/update/mag.cfg"
 cat >"$esp/boot/loader.rc" <<EOT
 set console="comconsole efi"
