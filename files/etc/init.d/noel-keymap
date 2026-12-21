@@ -1,0 +1,10 @@
+#!/sbin/openrc-run
+# the console keymap, vt's (/usr/share/vt/keymaps), from /etc/conf.d/keymap
+description="console keymap"
+
+start() {
+	[ -n "$keymap" ] || return 0
+	ebegin "Keymap $keymap"
+	kbdcontrol -l "$keymap" < /dev/ttyv0
+	eend $?
+}

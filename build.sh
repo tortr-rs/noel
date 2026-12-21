@@ -25,6 +25,8 @@ printf '#!/bin/sh\nexec "$@"\n' >"$obj/hostbin/time"
 chmod 755 "$obj/hostbin/time"
 ln -sf /usr/bin/ld.lld "$obj/hostbin/ld"
 ln -sf /usr/bin/ld.lld "$obj/hostbin/ld.lld"
+# the kernel and module builds call size, nm, objcopy and the rest by name: LLVM's, whatever else is in PATH
+for t in size nm objcopy strip ar ranlib readelf objdump; do ln -sf "/usr/bin/llvm-$t" "$obj/hostbin/$t"; done
 
 # NO_WERROR is for host tools only (new glibc warnings); the kernel keeps -Werror.
 # STRIP, AR, NM, CC, OBJCOPY... from the shell mean other things to bmake.
@@ -37,4 +39,5 @@ exec env -u STRIP -u AR -u NM -u CC -u CXX -u CFLAGS -u OBJCOPY -u OBJDUMP \
 	--cross-bindir=/usr/bin TARGET="$arch" TARGET_ARCH="$arch" \
 	${jobs} WITHOUT_CAROOT=yes NO_WERROR=yes \
 	WITH_DISK_IMAGE_TOOLS_BOOTSTRAP=yes KERNCONF=NOEL \
-	KERNSRCDIR="$here/sys" NOEL_SRCTOP="$obj/bsdsrctop" "$@"
+	KERNSRCDIR="$here/sys" NOEL_SRCTOP="$obj/bsdsrctop" \
+	OBJCOPY=/usr/bin/llvm-objcopy NM=/usr/bin/llvm-nm SIZE=/usr/bin/llvm-size "$@"

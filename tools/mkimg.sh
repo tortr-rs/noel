@@ -33,6 +33,14 @@ cc="clang --target=x86_64-unknown-freebsd15.0 -std=gnu11 -O2 -w -static -nostdli
 $cc -I"$src/mag" -o "$r/usr/bin/noelctl" "$here/tools/noelctl.c"
 install -m 755 "$here/tools/chamesle-install" "$r/usr/bin/chamesle-install"
 cp -R "$here/files/." "$r/"
+# FreeBSD's own ifconfig, wpa_supplicant, dhclient, route, pfctl, kbdcontrol... with ld-elf.so.1 and their
+# libraries (tools/fbsdbase.sh). they take the names of busybox's Linux ones: the links go, busybox stays
+[ -d "$obj/fbsd-stage" ] || "$here/tools/fbsdbase.sh"
+cp -a --remove-destination "$obj/fbsd-stage/." "$r/"
+# dhclient's privilege-separation user
+grep -q '^_dhcp:' "$r/etc/passwd" || echo '_dhcp:x:65:65:dhcp programs:/var/empty:/sbin/nologin' >>"$r/etc/passwd"
+grep -q '^_dhcp:' "$r/etc/group" || echo '_dhcp:x:65:' >>"$r/etc/group"
+mkdir -p "$r/var/empty" "$r/var/db"
 lv() { l=$1; shift; for s; do ln -sf "/etc/init.d/$s" "$r/etc/runlevels/$l/$s"; done; }
 # Linux-only: devtmpfs, eudev, the RTC, modprobe, Linux's sysctl and random, nftables, dhcpcd, iwd
 for s in devfs dmesg udev udev-trigger udev-settle udev-postmount hwclock modules sysctl seedrng swap \
@@ -40,8 +48,8 @@ for s in devfs dmesg udev udev-trigger udev-settle udev-postmount hwclock module
 	rm -f "$r"/etc/runlevels/*/"$s"
 done
 lv sysinit noel-fs
-lv boot noel-modules
-lv default noel-net
+lv boot noel-modules noel-keymap noel-pf
+lv default noel-net noel-wifi
 printf '\nrc_verbose="YES"\n' >>"$r/etc/rc.conf"
 # root's shell is rifle's sh: rifle is sh when its name is
 mkdir -p "$r/usr/lib/rifle"

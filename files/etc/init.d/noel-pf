@@ -1,0 +1,20 @@
+#!/sbin/openrc-run
+# the firewall: pf with /etc/pf.conf
+description="pf firewall"
+
+depend() {
+	need noel-modules
+	before net
+}
+
+start() {
+	ebegin "pf, with /etc/pf.conf"
+	noelctl kldload pf >/dev/null 2>&1
+	pfctl -ef /etc/pf.conf >/dev/null 2>&1
+	eend $?
+}
+
+stop() {
+	pfctl -d >/dev/null 2>&1
+	return 0
+}

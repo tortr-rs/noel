@@ -12,4 +12,12 @@ start() {
 	grep -qs ' /proc ' /proc/mounts || mount -t linprocfs linprocfs /proc
 	grep -qs ' /sys ' /proc/mounts || mount -t linsysfs linsysfs /sys
 	eend 0
+	# FreeBSD's programs (dhclient, wpa_supplicant...) read the accounts from pwd.db, not /etc/passwd
+	ebegin "Making /etc/pwd.db for FreeBSD's programs"
+	mkdir -p /var/db/noel
+	awk -F: '{ print $1 ":*:" $3 ":" $4 "::0:0:" $5 ":" $6 ":" $7 }' /etc/passwd > /var/db/noel/master.passwd
+	chmod 600 /var/db/noel/master.passwd
+	pwd_mkdb -i -d /var/db/noel /var/db/noel/master.passwd &&
+		cp /var/db/noel/pwd.db /var/db/noel/spwd.db /etc/
+	eend $?
 }

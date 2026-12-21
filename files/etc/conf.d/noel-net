@@ -1,2 +1,2 @@
-# interface="em0" for only that one; empty: the first Ethernet interface that gets a lease
-interface=""
+# interfaces="em0" for only those; empty: every Ethernet interface
+interfaces=""

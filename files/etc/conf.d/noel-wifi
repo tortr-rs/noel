@@ -1,0 +1,2 @@
+# wlandev="iwlwifi0" to pick the card; empty: the first one
+wlandev=""

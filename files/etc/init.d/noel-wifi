@@ -1,0 +1,34 @@
+#!/sbin/openrc-run
+# Wi-Fi: wlan0 on the card (iwlwifi0 for Intel 8265 and AX211, iwm0...), wpa_supplicant with
+# /etc/wpa_supplicant.conf (WPA2 and WPA3), dhclient on it
+description="Wi-Fi with wpa_supplicant"
+
+depend() {
+	need noel-modules
+	after noel-pf
+	provide net
+}
+
+start() {
+	dev=$wlandev
+	n=0
+	# the driver attaches the card a moment after it is loaded
+	while [ -z "$dev" ] && [ $n -lt 10 ]; do
+		dev=$(sysctl -n net.wlan.devices 2>/dev/null | cut -d' ' -f1)
+		[ -n "$dev" ] || { sleep 1; n=$((n + 1)); }
+	done
+	[ -n "$dev" ] || { eerror "no Wi-Fi card"; return 1; }
+	ebegin "Wi-Fi on $dev (wlan0)"
+	ifconfig wlan0 >/dev/null 2>&1 || ifconfig wlan0 create wlandev "$dev" || { eend 1; return 1; }
+	ifconfig wlan0 up
+	mkdir -p /var/run/wpa_supplicant
+	wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant.conf -D bsd >/dev/null 2>&1
+	dhclient -b wlan0 >/dev/null 2>&1
+	eend 0
+}
+
+stop() {
+	pkill wpa_supplicant 2>/dev/null
+	ifconfig wlan0 destroy 2>/dev/null
+	return 0
+}

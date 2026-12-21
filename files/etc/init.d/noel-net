@@ -1,14 +1,24 @@
 #!/sbin/openrc-run
-# a wired address by DHCP (noelctl dhcp), in the background so the boot does not wait for a cable
+# Ethernet: dhclient on each Ethernet interface (FreeBSD's), in the background so the boot does not wait for a cable
 description="DHCP on the Ethernet interfaces"
 
 depend() {
 	need noel-modules
+	after noel-pf
 	provide net
 }
 
 start() {
-	ebegin "DHCP on ${interface:-the Ethernet interfaces}"
-	( noelctl dhcp $interface >/var/log/noel-net.log 2>&1 & )
+	ebegin "dhclient on ${interfaces:-the Ethernet interfaces}"
+	for i in ${interfaces:-$(ifconfig -l ether)}; do
+		case $i in wlan*) continue;; esac
+		ifconfig "$i" up
+		dhclient -b "$i" >/dev/null 2>&1
+	done
 	eend 0
+}
+
+stop() {
+	pkill dhclient 2>/dev/null
+	return 0
 }

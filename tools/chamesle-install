@@ -16,7 +16,9 @@ km=$(d --default-item us --menu "The keyboard" 0 0 8 \
 	us "US (QWERTY)" fr "French (AZERTY)" de "German (QWERTZ)" gb "British" es "Spanish" it "Italian" \
 	be "Belgian (AZERTY)" pt "Portuguese" ch-fr "Swiss French" us-dvorak "Dvorak" pl "Polish") || die "left"
 case $km in *-*) xkb="${km%%-*} ${km#*-}";; *) xkb=$km;; esac
-case $km in gb) km=uk;; be|pt) km=$km-latin1;; ch-fr) km=fr_CH;; us-dvorak) km=dvorak;; pl) km=pl2;; esac
+# vt's names for it (/usr/share/vt/keymaps), loaded now for the rest of the questions
+case $km in gb) km=uk;; us-dvorak) km=us.dvorak;; esac
+kbdcontrol -l "$km" < /dev/ttyv0 2>/dev/null
 
 # the disks: the stick Chamesle runs from (its GPT has noelroot) is the source, the rest can be installed on
 src= disks=
@@ -29,9 +31,14 @@ EOF
 [ -n "$disks" ] || die "there is no disk to install on"
 disk=$(eval d --menu "'Which disk? Everything on it will be erased.'" 0 0 8 "$disks") || die "left"
 
-wifi=$(d --menu "The network on the installed system" 0 0 8 \
-	dhcp "a cable, DHCP at boot (noel-net)" \
+wifi=$(d --menu "Wifi on the installed system" 0 0 8 \
+	wifi "Wi-Fi: wpa_supplicant (WPA2, WPA3), and a cable" \
+	cable "cable only" \
 	none "none") || die "left"
+if [ $wifi = wifi ]; then
+	ssid=$(d --inputbox "The Wi-Fi network (SSID)" 0 0) || die "left"
+	psk=$(d --insecure --passwordbox "Its password (empty for an open network)" 0 0) || die "left"
+fi
 
 host=$(d --inputbox "The host name" 0 0 chamesle) || die "left"
 host=$(echo "$host" | tr -cd 'a-zA-Z0-9-')
@@ -50,7 +57,7 @@ user=$(d --inputbox "Your user name (empty for none)" 0 0) || die "left"
 user=$(echo "$user" | tr -cd 'a-z0-9_-')
 [ -n "$user" ] && userpw=$(pw "The password of $user")
 
-d --yesno "Install now?\n\n  disk        $disk (ERASED)\n  Chamesle    t1, Noel 1.0.0\n  keyboard    $km\n  network     $wifi\n  host name   $host\n  user        ${user:-none}" 0 0 || die "nothing was changed"
+d --yesno "Install now?\n\n  disk        $disk (ERASED)\n  Chamesle    t1, Noel 1.0.0\n  keyboard    $km\n  network     $wifi${ssid:+ ($ssid)}\n  host name   $host\n  user        ${user:-none}" 0 0 || die "nothing was changed"
 
 step() { echo "==> $1" >> $log; d --infobox "$1" 3 60; }
 inroot() { chroot /mnt "$@" >> $log 2>&1; }
@@ -87,10 +94,18 @@ inroot() { chroot /mnt "$@" >> $log 2>&1; }
 
 	step "Turning on the services"
 	case $wifi in
-	dhcp) inroot rc-update add noel-net default;;
-	none) inroot rc-update del noel-net default;;
+	wifi)
+		{
+			printf 'network={\n\tssid="%s"\n' "$ssid"
+			if [ -n "$psk" ]; then printf '\tpsk="%s"\n\tkey_mgmt=WPA-PSK WPA-PSK-SHA256 SAE\n\tieee80211w=1\n' "$psk"
+			else printf '\tkey_mgmt=NONE\n'; fi
+			printf '}\n'
+		} >> /mnt/etc/wpa_supplicant.conf
+		inroot rc-update add noel-wifi default
+		inroot rc-update add noel-net default;;
+	cable) inroot rc-update del noel-wifi default; inroot rc-update add noel-net default;;
+	none) inroot rc-update del noel-wifi default; inroot rc-update del noel-net default;;
 	esac
-	# the console keymap, for when Noel's vt takes keymaps: loadkeys is Linux's
 	echo "keymap=\"$km\"" > /mnt/etc/conf.d/keymap
 	mkdir -p /mnt/etc/X11/xorg.conf.d
 	set -- $xkb
