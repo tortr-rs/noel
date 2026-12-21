@@ -1,7 +1,7 @@
 #!/bin/sh
 # Pack chamesle.img: GPT, an ESP with mag-boot, and a UFS root: Chamesle's
 # live ISO root with the Noel kernel in place of Linux's.
-#   tools/mkimg.sh [OUT.img]        ISOROOT: the unpacked ISO root
+#   tools/isoroot.sh chamesle.iso; tools/fbsdbase.sh; tools/mkimg.sh [OUT.img]
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd)
 obj=${NOEL_OBJ:-$HOME/obj-noel}
@@ -11,7 +11,6 @@ tools=$fbsd/tmp/legacy/bin
 src=${CHAMESLE_SRC:-$HOME/src}
 out=$obj/image
 img=${1:-$out/chamesle.img}
-font=${FONT:-/usr/share/fonts/TTF/JetBrainsMonoNLNerdFontMono}
 
 [ -d "$out/root" ] && chmod -R u+w "$out/root"
 rm -rf "$out/root" "$out/esp"
@@ -26,7 +25,7 @@ rm -rf "$r"/boot/* "$r"/lib/modules "$r"/lib/firmware
 mkdir -p "$r/boot/kernel" "$r/boot/modules" "$r/boot/firmware"
 
 # what Noel needs underneath, in place of what only works on Linux: noelctl (native: the
-# GPT, mounts, the UEFI entry, kldload, DHCP), the installer on it, and OpenRC services
+# GPT, mounts, the UEFI entry, kldload), the installer on it, and OpenRC services
 cc="clang --target=x86_64-unknown-freebsd15.0 -std=gnu11 -O2 -w -static -nostdlib -ffreestanding \
 	-fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -fno-pie -ffunction-sections \
 	-fdata-sections -fuse-ld=lld -Wl,--gc-sections -Wl,-s -Wl,-z,norelro"
@@ -57,12 +56,16 @@ ln -sf /usr/bin/rifle "$r/usr/lib/rifle/sh"
 sed -i 's|^\(root:[^:]*:0:0:[^:]*:/root:\).*|\1/usr/lib/rifle/sh|' "$r/etc/passwd"
 grep -qx /usr/lib/rifle/sh "$r/etc/shells" || echo /usr/lib/rifle/sh >>"$r/etc/shells"
 
+# Wine, upstream from ~/src/noel/wine built from source, installed in $obj/wine-install: in /usr/local,
+# where imgact_pe's interpreter (kern.chamesle.pe_interpreter) is /usr/local/bin/wine
+[ -d "$obj/wine-install/usr/local" ] && cp -a "$obj/wine-install/usr/local/." "$r/usr/local/"
+
 # GPU modules (tools/gpu.sh) and firmware (tools/firmware.sh)
 [ -d "$obj/gpu" ] && cp "$obj"/gpu/*.ko "$r/boot/modules/" && "$tools/kldxref" "$r/boot/modules"
 [ -d "$obj/firmware" ] && cp -R "$obj/firmware/." "$r/boot/firmware/"
 
-# Noel, with its Linux ABI loaded before init. the ISO's programs carry no
-# ELF brand: an unbranded ELF file is a Linux one
+# Noel, with the Linuxulator loaded before init (the ISO's programs carry no
+# ELF brand: an unbranded ELF file is a Linux one) and ntsync for Wine
 cp "$kern/kernel" "$r/boot/kernel/"
 find "$kern/modules" -name '*.ko' -exec cp {} "$r/boot/kernel/" \;
 "$tools/kldxref" "$r/boot/kernel"
@@ -81,6 +84,7 @@ load /boot/kernel/linux_common.ko
 load /boot/kernel/linux64.ko
 load /boot/kernel/linprocfs.ko
 load /boot/kernel/linsysfs.ko
+load /boot/kernel/ntsync.ko
 boot
 EOF
 
