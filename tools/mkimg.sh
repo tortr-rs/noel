@@ -87,6 +87,10 @@ EOF
 # OpenRC's boot on the screen: busybox init's console output does not reach it on Noel
 sed -i 's|^\(::[a-z]*:/sbin/openrc [a-z]*\)$|\1 >/dev/ttyv0 2>\&1|' "$r/etc/inittab"
 
+# busybox login cannot learn its tty's name on Noel ("UNKNOWN"), so a securetty
+# list would keep root out everywhere: without the file, root logs in on any tty
+rm -f "$r/etc/securetty"
+
 # Noel's consoles are ttyv0 to ttyv5 (vt speaks xterm), its serial port ttyu0
 sed -i '/^tty[1-6]::/d; s/ttyS0/ttyu0/g' "$r/etc/inittab"
 for n in 0 1 2 3 4 5; do

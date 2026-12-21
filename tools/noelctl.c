@@ -200,12 +200,14 @@ gpt(const char *d, long espmb)
 static int
 readgpt(const char *d, struct gptent *e)
 {
+	static uint8_t sec[4096];
 	struct gpthdr h;
 	uint64_t n;
 	int fd;
 
 	fd = opendisk(d, 0, &n);
-	at(fd, 1, &h, sizeof h, 0);
+	at(fd, 1, sec, ssz, 0);		/* a disk reads in whole sectors only */
+	memcpy(&h, sec, sizeof h);
 	if (memcmp(h.sig, "EFI PART", 8) || h.entsize != sizeof *e || h.nent > 128) {
 		fprintf(stderr, "noelctl: %s: no GPT\n", d);
 		exit(1);
@@ -319,6 +321,7 @@ static int
 list(void)
 {
 	static const char *kinds[] = { "nda", "nvd", "ada", "da", "vtbd", 0 };
+	static uint8_t sec[4096];
 	struct gpthdr h;
 	struct gptent e[128];
 	char path[32], label[40];
@@ -335,7 +338,8 @@ list(void)
 				continue;
 			}
 			ours = 0;
-			if (lseek(fd, ssz, SEEK_SET) >= 0 && read(fd, &h, sizeof h) == sizeof h &&
+			if (ssz <= sizeof sec && lseek(fd, ssz, SEEK_SET) >= 0 && read(fd, sec, ssz) == (ssize_t)ssz &&
+			    (memcpy(&h, sec, sizeof h), 1) &&
 			    !memcmp(h.sig, "EFI PART", 8) && h.entsize == sizeof e[0] && h.nent <= 128 &&
 			    lseek(fd, (off_t)(h.table * ssz), SEEK_SET) >= 0 &&
 			    read(fd, e, sizeof e) == sizeof e)
@@ -664,7 +668,8 @@ main(int argc, char **argv)
 	}
 	if (argc == 2 && (!strcmp(argv[1], "ro") || !strcmp(argv[1], "rw"))) {
 		sync();
-		if (mount("", "/", "", 32 | (argv[1][1] == 'o'), 0) < 0)
+		/* read-only by force: a running system has files open for writing */
+		if (mount("", "/", "", 32 | (argv[1][1] == 'o'), argv[1][1] == 'o' ? "force" : 0) < 0)
 			die("/");
 		return 0;
 	}
