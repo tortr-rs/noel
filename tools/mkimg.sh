@@ -23,15 +23,7 @@ r=$out/root
 # the Linux kernel, its modules and its firmware. Noel runs it with its Linux ABI
 unshare -Ur cp -a "${ISOROOT:-$obj/isoroot/root}" "$r"	# root of a user namespace reads bbsuid (4111)
 rm -rf "$r"/boot/* "$r"/lib/modules "$r"/lib/firmware
-mkdir -p "$r/boot/kernel" "$r/boot/modules" "$r/boot/firmware" "$r/usr/local/sbin"
-
-# Noel's installer and chamesle-disk (GPT, mounts, the UEFI entry): native, in
-# /usr/local/sbin, ahead of the ISO's Linux installer in PATH
-cc="clang --target=x86_64-unknown-freebsd15.0 -std=gnu11 -O2 -w -static -nostdlib -ffreestanding \
-	-fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -fno-pie -ffunction-sections \
-	-fdata-sections -fuse-ld=lld -Wl,--gc-sections -Wl,-s -Wl,-z,norelro"
-install -m 755 "$here/tools/chamesle-install" "$r/usr/local/sbin/chamesle-install"
-$cc -I"$src/mag" -o "$r/usr/local/sbin/chamesle-disk" "$here/tools/chamesle-disk.c"
+mkdir -p "$r/boot/kernel" "$r/boot/modules" "$r/boot/firmware"
 
 # GPU modules (tools/gpu.sh) and firmware (tools/firmware.sh)
 [ -d "$obj/gpu" ] && cp "$obj"/gpu/*.ko "$r/boot/modules/" && "$tools/kldxref" "$r/boot/modules"
