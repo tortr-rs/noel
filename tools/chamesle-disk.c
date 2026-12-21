@@ -5,7 +5,9 @@
  *   chamesle-disk part DISK N	partition N's first sector and sector count
  *   chamesle-disk boot DISK	a UEFI entry "Chamesle" for DISK's ESP,
  *				first in BootOrder
- *   chamesle-disk mount DEV DIR	mount a UFS file system
+ *   chamesle-disk list		the disks: name, size, and "chamesle" on
+ *				the one with a noelroot partition
+ *   chamesle-disk mount DEV DIR [TYPE]	mount a file system, UFS by default
  *   chamesle-disk umount DIR
  *   chamesle-disk ro | rw	remount / read-only or read-write
  */
@@ -309,11 +311,52 @@ boot(const char *d)
 	return 0;
 }
 
+static int
+list(void)
+{
+	static const char *kinds[] = { "nda", "nvd", "ada", "da", "vtbd", 0 };
+	struct gpthdr h;
+	struct gptent e[128];
+	char path[32], label[40];
+	off_t sz;
+	int fd, i, j, k, ours;
+
+	for (k = 0; kinds[k]; k++)
+		for (i = 0; i < 16; i++) {
+			snprintf(path, sizeof path, "/dev/%s%d", kinds[k], i);
+			if ((fd = open(path, O_RDONLY)) < 0)
+				continue;
+			if (ioctl(fd, DIOCGSECTORSIZE, &ssz) < 0 || ioctl(fd, DIOCGMEDIASIZE, &sz) < 0) {
+				close(fd);
+				continue;
+			}
+			ours = 0;
+			if (lseek(fd, ssz, SEEK_SET) >= 0 && read(fd, &h, sizeof h) == sizeof h &&
+			    !memcmp(h.sig, "EFI PART", 8) && h.entsize == sizeof e[0] && h.nent <= 128 &&
+			    lseek(fd, (off_t)(h.table * ssz), SEEK_SET) >= 0 &&
+			    read(fd, e, sizeof e) == sizeof e)
+				for (j = 0; j < (int)h.nent; j++) {
+					int c;
+
+					for (c = 0; c < 36 && e[j].name[c]; c++)
+						label[c] = (char)e[j].name[c];
+					label[c] = 0;
+					if (!strcmp(label, "noelroot"))
+						ours = 1;
+				}
+			printf("%s%d\t%.1f GB%s\n", kinds[k], i, (double)sz / 1e9, ours ? "\tchamesle" : "");
+			close(fd);
+		}
+	return 0;
+}
+
 int
 main(int argc, char **argv)
 {
-	if (argc == 4 && !strcmp(argv[1], "mount")) {
-		if (mount(argv[2], argv[3], "ufs", 0, 0) < 0)
+	if (argc == 2 && !strcmp(argv[1], "list"))
+		return list();
+	if ((argc == 4 || argc == 5) && !strcmp(argv[1], "mount")) {
+		if (mount(argv[2], argv[3], argc == 5 ? argv[4] : "ufs", 0, 0) < 0)
 			die(argv[3]);
 		return 0;
 	}
@@ -334,6 +377,6 @@ main(int argc, char **argv)
 		return part(argv[2], atoi(argv[3]));
 	if (argc == 3 && !strcmp(argv[1], "boot"))
 		return boot(argv[2]);
-	fprintf(stderr, "usage: chamesle-disk gpt DISK ESPMB | part DISK N | boot DISK | mount DEV DIR | umount DIR | ro | rw\n");
+	fprintf(stderr, "usage: chamesle-disk list | gpt DISK ESPMB | part DISK N | boot DISK | mount DEV DIR [TYPE] | umount DIR | ro | rw\n");
 	return 2;
 }

@@ -1,9 +1,7 @@
 #!/bin/sh
-# Pack chamesle.img: GPT, an ESP with mag-boot, a UFS root with Noel and
-# Chamesle's own userland (rifle, mag/winchester, con). Everything is built
-# from its source here, for amd64. Needs ./build.sh (kernel, host tools) and
-# stand/efi built first.
-#   tools/mkimg.sh [OUT.img]        CHECK=1: a one-shot check runs at boot
+# Pack chamesle.img: GPT, an ESP with mag-boot, and a UFS root: Chamesle's
+# live ISO root with the Noel kernel in place of Linux's.
+#   tools/mkimg.sh [OUT.img]        ISOROOT: the unpacked ISO root
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd)
 obj=${NOEL_OBJ:-$HOME/obj-noel}
@@ -15,56 +13,32 @@ out=$obj/image
 img=${1:-$out/chamesle.img}
 font=${FONT:-/usr/share/fonts/TTF/JetBrainsMonoNLNerdFontMono}
 
-[ -d "$out/root" ] && chmod -R u+w "$out/root"	# staged packages have read-only directories
+[ -d "$out/root" ] && chmod -R u+w "$out/root"
 rm -rf "$out/root" "$out/esp"
 mkdir -p "$out"
 umask 022
 r=$out/root
-for d in bin sbin etc/winchester/enabled etc/systemd/system etc/chamesle dev proc sys tmp run \
-	var/log var/lib/mag root boot/kernel usr/bin usr/local/bin usr/share/fonts; do
-	mkdir -p "$r/$d"
-done
-chmod 1777 "$r/tmp"
-chmod 700 "$r/root"
 
+# Chamesle: the live ISO's root, as it is (tools/isoroot.sh unpacks it), less
+# the Linux kernel, its modules and its firmware. Noel runs it with its Linux ABI
+unshare -Ur cp -a "${ISOROOT:-$obj/isoroot/root}" "$r"	# root of a user namespace reads bbsuid (4111)
+rm -rf "$r"/boot/* "$r"/lib/modules "$r"/lib/firmware
+mkdir -p "$r/boot/kernel" "$r/boot/modules" "$r/boot/firmware" "$r/usr/local/sbin"
+
+# Noel's installer and chamesle-disk (GPT, mounts, the UEFI entry): native, in
+# /usr/local/sbin, ahead of the ISO's Linux installer in PATH
 cc="clang --target=x86_64-unknown-freebsd15.0 -std=gnu11 -O2 -w -static -nostdlib -ffreestanding \
 	-fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -fno-pie -ffunction-sections \
 	-fdata-sections -fuse-ld=lld -Wl,--gc-sections -Wl,-s -Wl,-z,norelro"
+install -m 755 "$here/tools/chamesle-install" "$r/usr/local/sbin/chamesle-install"
+$cc -I"$src/mag" -o "$r/usr/local/sbin/chamesle-disk" "$here/tools/chamesle-disk.c"
 
-# rifle in /bin, a link a tool; *.debug: the same, unstripped, for crash addresses
-$cc -o "$r/bin/rifle" "$src/rifle/rifle.c"
-${cc% -Wl,-s*} -Wl,-z,norelro -Wl,--gc-sections -o "$out/rifle.debug" "$src/rifle/rifle.c"
-for t in sh $(sed -n 's/^    { "\([^"]*\)", t_.*/\1/p' "$src/rifle/rifle.c"); do
-	[ "$t" = rifle ] || ln -sf rifle "$r/bin/$t"
-done
-
-# mag: the package manager, winchester as /sbin/init, svc
-$cc -o "$r/usr/bin/mag" "$src/mag/mag.c"
-${cc% -Wl,-s*} -Wl,-z,norelro -Wl,--gc-sections -o "$out/mag.debug" "$src/mag/mag.c"
-ln -s ../usr/bin/mag "$r/sbin/init"
-ln -s mag "$r/usr/bin/winchester"
-ln -s mag "$r/usr/bin/svc"
-
-# con, a command (the console is vt's ttyv0), and a font for it
-$cc -o "$r/usr/local/bin/con" "$src/con/con.c"
-cp "$font-Regular.ttf" "$font-Bold.ttf" "$r/usr/share/fonts/"
-
-# the installer, and chamesle-disk for the GPT, the mounts and the UEFI entry
-install -m 755 "$here/tools/chamesle-install" "$r/bin/chamesle-install"
-$cc -I"$src/mag" -o "$r/bin/chamesle-disk" "$here/tools/chamesle-disk.c"
-
-# GPU modules (tools/gpu.sh) and firmware (tools/firmware.sh), loaded by winchester
-mkdir -p "$r/boot/modules" "$r/boot/firmware"
+# GPU modules (tools/gpu.sh) and firmware (tools/firmware.sh)
 [ -d "$obj/gpu" ] && cp "$obj"/gpu/*.ko "$r/boot/modules/" && "$tools/kldxref" "$r/boot/modules"
 [ -d "$obj/firmware" ] && cp -R "$obj/firmware/." "$r/boot/firmware/"
-cat >"$r/etc/winchester/modules" <<'EOF'
-# loaded at boot by winchester, a module a line. they are in /boot/modules,
-# which only the boot entry "with GPU drivers" puts in the module path
-i915kms
-nvidia-drm
-EOF
 
-# Noel
+# Noel, with its Linux ABI loaded before init. the ISO's programs carry no
+# ELF brand: an unbranded ELF file is a Linux one
 cp "$kern/kernel" "$r/boot/kernel/"
 find "$kern/modules" -name '*.ko' -exec cp {} "$r/boot/kernel/" \;
 "$tools/kldxref" "$r/boot/kernel"
@@ -73,50 +47,18 @@ set console="efi"
 set autoboot_delay=0
 set vfs.root.mountfrom=ufs:/dev/gpt/noelroot
 set vfs.root.mountfrom.options=rw
+set kern.elf64.fallback_brand=3
 load /boot/kernel/kernel
+load /boot/kernel/linux_common.ko
+load /boot/kernel/linux64.ko
 boot
 EOF
-# a check reads the serial console: make it the one /dev/console writes to
-[ -n "$CHECK" ] && sed -i 's/^set console=.*/set console="comconsole efi"/; s/^load /set boot_multicons=YES\nset boot_serial=YES\nset init_path=\/sbin\/init-shim\nload /' "$r/boot/loader.rc"
-# without Wine, a check sees imgact_pe hand the .exe to echo
-[ -n "$CHECK" ] && sed -i 's/^load /set kern.chamesle.pe_interpreter=\/bin\/echo\nload /' "$r/boot/loader.rc"
-# a Windows program in name only: MZ, e_lfanew 0x40, PE\0\0 (a check runs it through imgact_pe)
-[ -n "$CHECK" ] && printf 'MZ%58s\100\0\0\0PE\0\0' '' | tr ' ' '\0' >"$r/root/hello.exe" && chmod 755 "$r/root/hello.exe"
-[ -n "$CHECK" ] && clang --target=x86_64-unknown-freebsd15.0 -static -nostdlib -ffreestanding -fno-stack-protector \
-	-O2 -fuse-ld=lld -Wl,-e,_start -o "$r/sbin/init-shim" "$here/tools/init-shim.c"
 
-# /etc
-printf 'root:x:0:0:root:/root:/bin/sh\n' >"$r/etc/passwd"
-printf 'wheel:x:0:root\ntty:x:4:\n' >"$r/etc/group"
-echo chamesle >"$r/etc/hostname"
-printf 'PATH=/bin:/usr/bin:/usr/local/bin\nexport TERM=xterm HOME=/root USER=root LOGNAME=root\n' >"$r/etc/profile"
-# rifle's sh on vt's ttyv0: winchester gives it a session, ttyv0 as its
-# controlling terminal and as fds 0-2, and starts it again when it exits
-cat >"$r/etc/systemd/system/console.service" <<'EOF'
-[Unit]
-Description=rifle's sh on ttyv0
-
-[Service]
-ExecStart=/bin/sh -l
-StandardInput=tty
-TTYPath=/dev/ttyv0
-WorkingDirectory=/root
-Environment=TERM=xterm HOME=/root USER=root LOGNAME=root
-Restart=always
-EOF
-ln -s /etc/systemd/system/console.service "$r/etc/winchester/enabled/console"
-if [ -n "$CHECK" ]; then
-	cp "$here/tools/noel-check.sh" "$r/etc/noel-check.sh"
-	cat >"$r/etc/systemd/system/noel-check.service" <<'EOF'
-[Unit]
-Description=check Chamesle on Noel once, then power off
-
-[Service]
-Type=oneshot
-ExecStart=/bin/sh /etc/noel-check.sh
-EOF
-	ln -s /etc/systemd/system/noel-check.service "$r/etc/winchester/enabled/noel-check"
-fi
+# Noel's consoles are ttyv0 to ttyv5 (vt speaks xterm), its serial port ttyu0
+sed -i '/^tty[1-6]::/d; s/ttyS0/ttyu0/g' "$r/etc/inittab"
+for n in 0 1 2 3 4 5; do
+	echo "ttyv$n::respawn:/sbin/agetty --autologin root --noclear ttyv$n xterm"
+done >>"$r/etc/inittab"
 
 # the ESP: mag-boot, and FreeBSD's loader.efi for it to chainload
 mkdir -p "$out/esp/EFI/BOOT" "$out/esp/EFI/noel" "$out/esp/boot"
@@ -141,6 +83,7 @@ EOF
 
 # everything root's: an mtree spec with uid and gid 0
 { echo "/set uid=0 gid=0"; (cd "$r" && "$tools/nmtree" -c -k type,mode,link,size -p .); } >"$out/root.mtree"
+chmod -R u+r "$r"	# setuid programs with no read bit (bbsuid): the spec keeps their modes
 "$tools/makefs" -t ffs -B little -o version=2 -b 25% -f 25% -F "$out/root.mtree" "$out/root.ufs" "$r"
 "$tools/makefs" -t msdos -o fat_type=16 -s 64m "$out/esp.img" "$out/esp"
 "$tools/mkimg" -s gpt -p efi:="$out/esp.img" -p freebsd-ufs/noelroot:="$out/root.ufs" -o "$img"
