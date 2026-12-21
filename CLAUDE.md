@@ -16,6 +16,8 @@ Noel also has upstream Wine built in natively, so Windows `.exe` binaries run ou
 
 - It is git-cloned into `~/src/noel/wine` and compiled from source. Never take it from Arch or any other distro's
   packages.
+- Wine's source in `~/src/noel/wine` is compiled directly into Noel by `build.sh`, as a built-in subsystem. It is
+  never built as a separate, external Linux binary.
 - It is wired to `imgact_pe`, whose `kern.chamesle.pe_interpreter` is `/usr/local/bin/wine`.
 - It is wired to `ntsync`.
 
