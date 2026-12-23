@@ -94,6 +94,7 @@ typedef struct {
 #define	BI_BRAND_NOTE		0x0002	/* May have note.ABI-tag section. */
 #define	BI_BRAND_NOTE_MANDATORY	0x0004	/* Must have note.ABI-tag section. */
 #define	BI_BRAND_ONLY_STATIC	0x0008	/* Match only interp-less binaries. */
+#define	BI_INTERP_READ		0x0010	/* interpreter needs only read access */
 } __ElfN(Brandinfo);
 
 __ElfType(Auxargs);

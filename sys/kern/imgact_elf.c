@@ -95,7 +95,7 @@ static int __elfN(check_header)(const Elf_Ehdr *hdr);
 static const Elf_Brandinfo *__elfN(get_brandinfo)(struct image_params *imgp,
     const Elf_Phdr *phdr, const char *interp, int32_t *osrel, uint32_t *fctl0);
 static int __elfN(load_file)(struct thread *td, const char *file, u_long *addr,
-    u_long *entry);
+    u_long *entry, int readonly);
 static int __elfN(load_section)(const struct image_params *imgp,
     vm_ooffset_t offset, caddr_t vmaddr, size_t memsz, size_t filsz,
     vm_prot_t prot);
@@ -773,6 +773,35 @@ __elfN(load_sections)(const struct image_params *imgp, const Elf_Ehdr *hdr,
 }
 
 /*
+ * exec_check_permissions for an interpreter that, as on OpenBSD, only has to
+ * be readable.
+ */
+static int
+__elfN(interp_permissions)(struct image_params *imgp)
+{
+	struct vnode *vp = imgp->vp;
+	struct thread *td = curthread;
+	int error;
+
+	if ((error = VOP_GETATTR(vp, imgp->attr, td->td_ucred)) != 0)
+		return (error);
+	if ((vp->v_mount->mnt_flag & MNT_NOEXEC) != 0 ||
+	    imgp->attr->va_type != VREG)
+		return (EACCES);
+	if (imgp->attr->va_size == 0)
+		return (ENOEXEC);
+	if ((error = VOP_ACCESS(vp, VREAD, td->td_ucred, td)) != 0)
+		return (error);
+	if ((error = VOP_SET_TEXT(vp)) != 0)
+		return (error);
+	imgp->textset = true;
+	error = VOP_OPEN(vp, FREAD, td->td_ucred, td, NULL);
+	if (error == 0)
+		imgp->opened = true;
+	return (error);
+}
+
+/*
  * Load the file "file" into memory.  It may be either a shared object
  * or an executable.
  *
@@ -786,7 +815,7 @@ __elfN(load_sections)(const struct image_params *imgp, const Elf_Ehdr *hdr,
  */
 static int
 __elfN(load_file)(struct thread *td, const char *file, u_long *addr,
-    u_long *entry)
+    u_long *entry, int readonly)
 {
 	struct {
 		struct nameidata nd;
@@ -836,7 +865,8 @@ __elfN(load_file)(struct thread *td, const char *file, u_long *addr,
 	/*
 	 * Check permissions, modes, uid, etc on the file, and "open" it.
 	 */
-	error = exec_check_permissions(imgp);
+	error = readonly ? __elfN(interp_permissions)(imgp) :
+	    exec_check_permissions(imgp);
 	if (error)
 		goto fail;
 
@@ -1101,12 +1131,14 @@ __elfN(load_interp)(struct image_params *imgp, const Elf_Brandinfo *brand_info,
 	    (brand_info->interp_path == NULL ||
 	    strcmp(interp, brand_info->interp_path) == 0)) {
 		error = __elfN(load_file)(imgp->td,
-		    brand_info->interp_newpath, addr, entry);
+		    brand_info->interp_newpath, addr, entry,
+		    (brand_info->flags & BI_INTERP_READ) != 0);
 		if (error == 0)
 			return (0);
 	}
 
-	error = __elfN(load_file)(imgp->td, interp, addr, entry);
+	error = __elfN(load_file)(imgp->td, interp, addr, entry,
+	    (brand_info->flags & BI_INTERP_READ) != 0);
 	if (error == 0)
 		return (0);
 
