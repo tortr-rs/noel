@@ -53,7 +53,7 @@
 #define CPU_AMD_ZEN6		0x05
 #define CPU_AMD_UNKNOWN		0xffffffff
 
-#ifdef _KERNEL
+#if defined(_KERNEL) && !defined(LOCORE)
 u_int	ident_zen_cpu(void);
 #endif
 
