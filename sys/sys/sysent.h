@@ -186,6 +186,8 @@ struct sysentvec {
 /* same as ELFOSABI_XXX, to prevent header pollution */
 #define	SV_ABI_LINUX	3
 #define	SV_ABI_FREEBSD 	9
+#define	SV_ABI_OPENBSD	10
+#define	SV_ABI_NETBSD	11
 #define	SV_ABI_UNDEF	255
 
 #define	SV_ABI_FREEBSD_FLAGS	(SV_ABI_FREEBSD | SV_ASLR | SV_SHP | \

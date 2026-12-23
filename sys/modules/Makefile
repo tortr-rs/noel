@@ -551,6 +551,9 @@ SUBDIR+=	filemon_linux
 .if ${MACHINE_CPUARCH} == "amd64"
 SUBDIR+=	filemon_linux32
 .endif
+.if ${MACHINE_CPUARCH} == "amd64" || ${MACHINE_CPUARCH} == "i386"
+SUBDIR+=	bsdpers
+.endif
 .if ${MACHINE_CPUARCH} == "aarch64" || ${MACHINE_CPUARCH} == "amd64"
 SUBDIR+=	linux64
 SUBDIR+=	linux_common

@@ -82,6 +82,7 @@ set compat.linux.debug=0
 load /boot/kernel/kernel
 load /boot/kernel/linux_common.ko
 load /boot/kernel/linux64.ko
+load /boot/kernel/bsdpers.ko
 load /boot/kernel/linprocfs.ko
 load /boot/kernel/linsysfs.ko
 load /boot/kernel/ntsync.ko
