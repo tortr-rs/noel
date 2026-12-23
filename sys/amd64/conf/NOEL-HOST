@@ -1,0 +1,4 @@
+# noel with every module, to boot a freebsd system
+include	NOEL
+ident	NOEL-HOST
+nomakeoptions	MODULES_OVERRIDE
