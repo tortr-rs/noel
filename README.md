@@ -1,0 +1,59 @@
+Noel
+====
+
+The kernel of Chamesle's operating system. It started from FreeBSD's sys/ (stable/15, see UPSTREAM) and runs
+the programs of several systems at once, each through a personality of its own:
+
+- FreeBSD's, natively: FreeBSD 15's binaries and packages, and c.h's FreeBSD ABI
+- Linux's: linux64, linprocfs and linsysfs, built in
+- OpenBSD's and NetBSD's: bsdpers.ko, below
+- Windows .exe files: imgact_pe hands them to Wine (kern.chamesle.pe_interpreter), with ntsync
+
+Noel's own system calls are 700-702 (chamesle_faraday, chamesle_foobar, chamesle_origin). /dev/fb0 is efifb.
+
+Building
+--------
+
+    ./build.sh [amd64|i386] [targets]   on a Linux host, with FreeBSD's make.py (FREEBSD_SRC has its host tools)
+    ./build.sh amd64 wine               Wine from wine/ for Noel (tools/wine.sh)
+
+On FreeBSD it builds natively: `config -d DIR NOEL-HOST` in sys/amd64/conf (NOEL with every module), then make
+in DIR with SRCTOP, MAKESYSPATH and SYSDIR pointing at a FreeBSD tree whose sys/ is this one. The i386 kernel is
+the same with sys/i386/conf/NOEL and MACHINE=i386, CC="cc --target=i386-unknown-freebsd15.0".
+
+    tools/mkimg.sh       the bootable image: mag-boot, the kernel and its modules, Chamesle's root
+    tools/qemu.sh        boots it in QEMU and checks what it prints
+    tests/smoke/run.sh   the kernel alone in QEMU, with a raw-syscall PID 1
+
+OpenBSD and NetBSD
+------------------
+
+sys/compat/bsdpers builds bsdpers.ko: an OpenBSD personality and a NetBSD one, amd64 and i386. A binary is
+picked by its ELF note (.note.openbsd.ident, .note.netbsd.ident). Their syscall numbers are their own,
+openbsd_syscall.h and netbsd_syscall.h copied from their trees; the calls whose structures or flags differ
+(stat, dirent, statfs/statvfs, kevent, siginfo, sigaction, open/mmap/socket flags, sysctl names, 64-bit time_t
+on i386) are translated. Signals come with their own frames: OpenBSD's sigcontext and trampoline, NetBSD's
+ucontext through the trampoline libc gives __sigaction_sigtramp. Threads are __tfork and futex on OpenBSD,
+_lwp_create, _lwp_park/unpark and _lwp_ctl on NetBSD. NetBSD's posix_spawn, epoll, memfd_create and semtimedop
+are there too. pledge and unveil say yes and enforce nothing.
+
+Dynamic binaries find ld.so, ld.elf_so and their libraries under /compat/openbsd and /compat/netbsd, which
+absolute paths try first, as /compat/linux does for Linux (compat.bsdpers.openbsd_root, netbsd_root).
+compat.bsdpers.debug=1 names a call that is not there, 2 shows every call.
+
+    tests/bsdpers/run.sh OBSD NBSD            OBSD has bin/ from OpenBSD's base set, NBSD rescue/ from NetBSD's
+    ODYN=dir NDYN=dir                         their ld.so, libc and /usr/bin, for the dynamic tests
+    ARCH=i386 RESCUE=i386-rescue              the i386 kernel, booted by BIOS
+
+It boots Noel in QEMU and runs OpenBSD 8.0's and NetBSD 11.1's own programs: 65 of 65 on amd64 and on i386
+(2026-12-23).
+
+Layout
+------
+
+    sys/        the kernel; sys/compat/bsdpers is the OpenBSD and NetBSD personalities
+    tools/      the image, the installer (chamesle-install on noelctl), Wine, GPU drivers, firmware
+    files/      the OpenRC services Noel brings: noel-fs, noel-modules, noel-net, noel-wifi, noel-pf, noel-keymap
+    tests/      smoke and bsdpers
+
+The kernel is FreeBSD's license (COPYRIGHT); the Linux drivers built with it stay GPLv2, as separate modules.
