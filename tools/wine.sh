@@ -73,5 +73,6 @@ while [ -n "$todo" ]; do
 		done
 	done
 done
-du -sh "$w"
-ls -l "$obj/wine-install/usr/local/bin/wine"
+# the image the kernel mounts (imgact_pe): kept beside it as wine.tar, not compressed, tarfs reads it at random
+tar --format ustar --uid 0 --gid 0 -C "$w/usr/local" -cf "$obj/wine.tar" bin lib share
+ls -l "$obj/wine.tar"

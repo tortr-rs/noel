@@ -18,7 +18,8 @@ Noel also has upstream Wine built in natively, so Windows `.exe` binaries run ou
   packages.
 - Wine's source in `~/src/noel/wine` is compiled directly into Noel by `build.sh`, as a built-in subsystem. It is
   never built as a separate, external Linux binary.
-- It is wired to `imgact_pe`, whose `kern.chamesle.pe_interpreter` is `/usr/local/bin/wine`.
+- It is never installed in `/usr/local`: `wine.tar` sits beside the kernel, and `imgact_pe` mounts it read-only on
+  `wine/` there at boot. `kern.chamesle.pe_interpreter` is that `wine/bin/wine`.
 - It is wired to `ntsync`.
 
 ## Init and packages

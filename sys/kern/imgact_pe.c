@@ -1,15 +1,21 @@
 /*
  * Noel: run a Windows program (PE: "MZ", then "PE\0\0" at e_lfanew) with
- * the interpreter in kern.chamesle.pe_interpreter, Wine by default:
+ * Noel's Wine. It comes with the kernel: wine.tar beside the kernel's file is
+ * mounted read-only on the wine directory there as soon as / is.
  *
- *	./app.exe a b    is run as    /usr/local/bin/wine /path/to/app.exe a b
+ *	./app.exe a b    is run as    /boot/noel/wine/bin/wine /path/to/app.exe a b
+ *
+ * kern.chamesle.pe_interpreter names another interpreter.
  */
 
 #include <sys/param.h>
 #include <sys/systm.h>
+#include <sys/eventhandler.h>
 #include <sys/exec.h>
 #include <sys/imgact.h>
 #include <sys/kernel.h>
+#include <sys/malloc.h>
+#include <sys/mount.h>
 #include <sys/proc.h>
 #include <sys/sbuf.h>
 #include <sys/sysctl.h>
@@ -17,9 +23,38 @@
 
 SYSCTL_DECL(_kern_chamesle);
 
-static char pe_interp[MAXPATHLEN] = "/usr/local/bin/wine";
+static char pe_interp[MAXPATHLEN];
 SYSCTL_STRING(_kern_chamesle, OID_AUTO, pe_interpreter, CTLFLAG_RWTUN,
     pe_interp, sizeof(pe_interp), "Program that runs Windows .exe files");
+
+static void
+wine_mountroot(void *arg __unused)
+{
+	struct mntarg *ma;
+	char *dir, *p;
+	int error;
+
+	dir = strdup(kernelname, M_TEMP);
+	p = strrchr(dir, '/');
+	if (p == NULL || p == dir)
+		goto out;
+	*p = '\0';
+
+	ma = NULL;
+	ma = mount_arg(ma, "fstype", "tarfs", -1);
+	ma = mount_argf(ma, "fspath", "%s/wine", dir);
+	ma = mount_argf(ma, "from", "%s/wine.tar", dir);
+	error = kernel_mount(ma, MNT_RDONLY | MNT_IGNORE);
+	if (error != 0) {
+		printf("wine: %s/wine.tar: error %d\n", dir, error);
+		goto out;
+	}
+	if (pe_interp[0] == '\0')
+		snprintf(pe_interp, sizeof(pe_interp), "%s/wine/bin/wine", dir);
+out:
+	free(dir, M_TEMP);
+}
+EVENTHANDLER_DEFINE(mountroot, wine_mountroot, NULL, 0);
 
 static bool
 is_pe(const unsigned char *h)

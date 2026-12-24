@@ -7,7 +7,8 @@ the programs of several systems at once, each through a personality of its own:
 - FreeBSD's, natively: FreeBSD 15's binaries and packages, and c.h's FreeBSD ABI
 - Linux's: linux64, linprocfs and linsysfs, built in
 - OpenBSD's and NetBSD's: bsdpers.ko, below
-- Windows .exe files: imgact_pe hands them to Wine (kern.chamesle.pe_interpreter), with ntsync
+- Windows .exe files: imgact_pe runs them with Noel's own Wine, wine.tar beside the kernel, which the kernel mounts
+  read-only on wine/ there at boot (kern.chamesle.pe_interpreter names another interpreter)
 
 Noel's own system calls are 700-702 (chamesle_faraday, chamesle_foobar, chamesle_origin). /dev/fb0 is efifb.
 
@@ -15,7 +16,7 @@ Building
 --------
 
     ./build.sh [amd64|i386] [targets]   on a Linux host, with FreeBSD's make.py (FREEBSD_SRC has its host tools)
-    ./build.sh amd64 wine               Wine from wine/ for Noel (tools/wine.sh)
+    ./build.sh amd64 wine               Wine from wine/ for Noel (tools/wine.sh), as wine.tar
 
 On FreeBSD it builds natively: `config -d DIR NOEL-HOST` in sys/amd64/conf (NOEL with every module), then make
 in DIR with SRCTOP, MAKESYSPATH and SYSDIR pointing at a FreeBSD tree whose sys/ is this one. The i386 kernel is

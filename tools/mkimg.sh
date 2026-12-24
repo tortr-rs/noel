@@ -56,9 +56,13 @@ ln -sf /usr/bin/rifle "$r/usr/lib/rifle/sh"
 sed -i 's|^\(root:[^:]*:0:0:[^:]*:/root:\).*|\1/usr/lib/rifle/sh|' "$r/etc/passwd"
 grep -qx /usr/lib/rifle/sh "$r/etc/shells" || echo /usr/lib/rifle/sh >>"$r/etc/shells"
 
-# Wine, upstream from ~/src/noel/wine built from source, installed in $obj/wine-install: in /usr/local,
-# where imgact_pe's interpreter (kern.chamesle.pe_interpreter) is /usr/local/bin/wine
-[ -d "$obj/wine-install/usr/local" ] && cp -a --remove-destination "$obj/wine-install/." "$r/"	# and its FreeBSD libraries
+# Wine, upstream from ~/src/noel/wine built from source, is part of the kernel: wine.tar goes beside it, and it
+# mounts that on wine/ there. Its FreeBSD libraries go in the root
+if [ -f "$obj/wine.tar" ]; then
+	mkdir -p "$r/boot/kernel/wine"
+	cp "$obj/wine.tar" "$r/boot/kernel/"
+	for d in lib usr/lib; do [ -d "$obj/wine-install/$d" ] && mkdir -p "$r/$d" && cp -a "$obj/wine-install/$d/." "$r/$d/"; done
+fi
 
 # GPU modules (tools/gpu.sh) and firmware (tools/firmware.sh)
 [ -d "$obj/gpu" ] && cp "$obj"/gpu/*.ko "$r/boot/modules/" && "$tools/kldxref" "$r/boot/modules"
