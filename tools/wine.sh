@@ -68,7 +68,7 @@ while [ -n "$todo" ]; do
 	for lib in $(llvm-readelf -d "$f" 2>/dev/null | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'); do
 		for dir in lib usr/lib; do
 			[ -e "$sys/$dir/$lib" ] || continue
-			[ -e "$w/$dir/$lib" ] || { mkdir -p "$w/$dir"; cp -p "$sys/$dir/$lib" "$w/$dir/"; todo="$todo $sys/$dir/$lib"; }
+			[ -e "$w/$dir/$lib" ] || { mkdir -p "$w/$dir"; cp "$sys/$dir/$lib" "$w/$dir/"; todo="$todo $sys/$dir/$lib"; }
 			break
 		done
 	done
