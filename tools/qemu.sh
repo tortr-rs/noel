@@ -41,7 +41,7 @@ expect() {
 }
 expect 'mag-boot\|booting Chamesle t1' 'mag-boot ran and chainloaded loader.efi'
 expect 'winchester .*: booting' 'winchester is PID 1'
-expect '^chamesle .* t1 Noel 1.0.0' 'uname -a: chamesle t1 Noel 1.0.0'
+expect '^Noel .* 1.0.0 Noel 1.0.0' 'uname -a: Noel 1.0.0'
 expect '^Chamesle$' 'uname -o: Chamesle'
 expect 'mount proc on /proc$' 'linprocfs on /proc'
 expect 'mount sysfs on /compat/linux/sys' 'the Linuxulator under /compat/linux'

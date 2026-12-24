@@ -49,12 +49,12 @@
 #		like the -V command
 #
 
-# Noel: uname -s chamesle, -r t1, -v starts with "Noel 1.0.0".
+# uname -s Noel, -r 1.0.0, -v starts with "Noel 1.0.0".
 # FreeBSD base: 15.2-STABLE.
-TYPE="chamesle"
-REVISION="t1"
+TYPE="Noel"
+REVISION="1.0.0"
 BRANCH=""
-NOEL="Noel 1.0.0"
+NOEL="$TYPE $REVISION"
 if [ -n "${BRANCH_OVERRIDE}" ]; then
 	BRANCH=${BRANCH_OVERRIDE}
 fi

@@ -6,7 +6,7 @@ obj=${NOEL_OBJ:-$HOME/obj-noel}
 tools=$obj/wine-tools
 b=$obj/wine-build
 # freebsd host: / is the sysroot
-if [ "$(uname -s)" = FreeBSD ]; then
+if case $(uname -s) in FreeBSD|Noel) ;; *) false;; esac; then
 	sys=/ build=x86_64-unknown-freebsd15.0 sysroot=
 else
 	sys=$obj/fbsdbase/root build=x86_64-pc-linux-gnu sysroot="--sysroot=$sys"
