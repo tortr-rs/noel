@@ -127,8 +127,14 @@ F
 	mkdir -p $r/etc/ssl $r/etc/X11 $r/var/lib/lightdm
 	[ -e $r/etc/ssl/cert.pem ] || ln -sf ../../usr/local/share/certs/ca-root-nss.crt $r/etc/ssl/cert.pem
 	grep -q /usr/local/bin/oksh $r/etc/shells || echo /usr/local/bin/oksh >>$r/etc/shells
-	chroot $r pw usershow live >/dev/null 2>&1 ||
-		chroot $r pw useradd live -c "Chamesle live" -m -k /etc/skel -s /usr/local/bin/oksh -G wheel,operator,video -w none
+	# the stick's user, new each time: nothing of a test stays in its home
+	chroot $r pw usershow live >/dev/null 2>&1 && chroot $r pw userdel live
+	rm -rf "${r:?}/home/live"
+	# what only building programs needs, 2 GB of it: mag -f install NAME brings a package's back
+	find $r/usr/local/lib $r/usr/local/llvm* -name '*.a' -type f -exec rm -f {} +
+	rm -rf "${r:?}/usr/local/share/doc" "${r:?}/usr/local/share/gtk-doc" "${r:?}/usr/local/share/info" "${r:?}/usr/local/share/examples"
+	for d in $r/usr/local/llvm*; do rm -rf "${d:?}/bin" "${d:?}/include" "${d:?}/share"; done
+	chroot $r pw useradd live -c "Chamesle live" -m -k /etc/skel -s /usr/local/bin/oksh -G wheel,operator,video -w none
 	mkdir -p $r/home/live/Desktop
 	for f in chamesle-install chamesle-wifi; do install -m 755 $here/live/usr/local/share/applications/$f.desktop $r/home/live/Desktop/; done
 	chown -R $(chroot $r pw usershow live | cut -d: -f3,4) $r/home/live
@@ -144,10 +150,12 @@ image() {
 	rm -rf $o/esp; mkdir -p $o/esp/EFI/BOOT
 	cp $r/boot/loader.efi $o/esp/EFI/BOOT/BOOTX64.EFI
 	makefs -t msdos -o fat_type=16 -o volume_label=CHAMESLE -s 33m $o/esp.img $o/esp >/dev/null
-	mv $r/var/cache/mag/pkg $obj/live-pkgs.$$
+	mv $r/var/cache/mag/pkg $obj/live-pkgs.$$; mv $r/tmp $obj/live-tmp.$$
 	mkdir -p $r/var/cache/mag/pkg
-	makefs -t ffs -B little -o label=chamesle,version=2,softupdates=1 -b 12% -f 20% $o/root.ufs $r || bad=1
+	mkdir -m 1777 $r/tmp
+	makefs -t ffs -B little -o label=chamesle,version=2,softupdates=1,density=32768 -b 10% -f 15% $o/root.ufs $r || bad=1
 	rmdir $r/var/cache/mag/pkg; mv $obj/live-pkgs.$$ $r/var/cache/mag/pkg
+	rmdir $r/tmp; mv $obj/live-tmp.$$ $r/tmp
 	[ -z "$bad" ] || exit 1
 	mkimg -s gpt -b $r/boot/pmbr -p freebsd-boot:=$r/boot/gptboot -p efi:=$o/esp.img -p freebsd-ufs:=$o/root.ufs -o $i
 	rm -rf $o/esp $o/esp.img $o/root.ufs

@@ -6,3 +6,4 @@ noto-basic dejavu
 oksh fastfetch                             # the shell
 xfce4-pulseaudio-plugin pavucontrol        # sound
 wifi-firmware-kmod
+xdg-user-dirs

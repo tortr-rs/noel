@@ -22,7 +22,10 @@ On FreeBSD it builds natively: `config -d DIR NOEL-HOST` in sys/amd64/conf (NOEL
 in DIR with SRCTOP, MAKESYSPATH and SYSDIR pointing at a FreeBSD tree whose sys/ is this one. The i386 kernel is
 the same with sys/i386/conf/NOEL and MACHINE=i386, CC="cc --target=i386-unknown-freebsd15.0".
 
-    tools/mkimg.sh       the bootable image: mag-boot, the kernel and its modules, Chamesle's root
+    tools/release.sh     Chamesle's release, on FreeBSD or Noel, as root: tools/liveroot.sh makes the root (our libc
+                         under every libc name, rifle, mag as init, FreeBSD's tools for the hardware, Xfce by mag,
+                         live/ over it) and from it the stick, chamesle-VERSION-amd64.img, for UEFI and BIOS
+    tools/mkimg.sh       the older bootable image: mag-boot, the kernel and its modules, Chamesle's root
     tools/qemu.sh        boots it in QEMU and checks what it prints
     tests/smoke/run.sh   the kernel alone in QEMU, with a raw-syscall PID 1
 
