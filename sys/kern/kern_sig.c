@@ -171,6 +171,9 @@ SYSCTL_BOOL(_kern, OID_AUTO, sig_discard_ign, CTLFLAG_RWTUN,
     "Discard ignored signals on delivery, otherwise queue them to "
     "the target queue");
 
+/* Linux's signalfd wants to know */
+void (*signal_queued_hook)(struct proc *, int);
+
 bool pt_attach_transparent = true;
 SYSCTL_BOOL(_debug, OID_AUTO, ptrace_attach_transparent, CTLFLAG_RWTUN,
     &pt_attach_transparent, 0,
@@ -2308,6 +2311,7 @@ sig_sleepq_abort(struct thread *td, int intrval)
 int
 tdsendsignal(struct proc *p, struct thread *td, int sig, ksiginfo_t *ksi)
 {
+	void (*hook)(struct proc *, int);
 	sig_t action;
 	sigqueue_t *sigqueue;
 	struct sigacts *ps;
@@ -2414,6 +2418,9 @@ tdsendsignal(struct proc *p, struct thread *td, int sig, ksiginfo_t *ksi)
 	ret = sigqueue_add(sigqueue, sig, ksi);
 	if (ret != 0)
 		return (ret);
+	hook = atomic_load_ptr(&signal_queued_hook);
+	if (__predict_false(hook != NULL))
+		hook(p, sig);
 	signotify(td);
 	/*
 	 * Defer further processing for signals which are held,

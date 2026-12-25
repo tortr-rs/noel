@@ -29,6 +29,7 @@
 #include "opt_ktrace.h"
 
 #include <sys/param.h>
+#include <sys/fcntl.h>
 #include <sys/ktr.h>
 #include <sys/lock.h>
 #include <sys/mutex.h>
@@ -52,6 +53,8 @@
 #endif
 #include <compat/linux/linux_mib.h>
 #include <compat/linux/linux_signal.h>
+#include <compat/linux/linux_file.h>
+#include <compat/linux/linux_signalfd.h>
 #include <compat/linux/linux_time.h>
 #include <compat/linux/linux_util.h>
 #include <compat/linux/linux_emul.h>
@@ -993,4 +996,20 @@ linux_copyin_sigset(struct thread *td, l_sigset_t *lset,
 	} else if (pset != NULL)
 		*pset = NULL;
 	return (0);
+}
+
+int
+linux_signalfd4(struct thread *td, struct linux_signalfd4_args *args)
+{
+	sigset_t set;
+	int error;
+
+	if ((args->flags & ~(LINUX_O_NONBLOCK | LINUX_O_CLOEXEC)) != 0)
+		return (EINVAL);
+	error = linux_copyin_sigset(td, args->mask, args->sizemask, &set, NULL);
+	if (error != 0)
+		return (error);
+	return (linux_signalfd_common(td, args->ufd, &set,
+	    (args->flags & LINUX_O_NONBLOCK ? O_NONBLOCK : 0) |
+	    (args->flags & LINUX_O_CLOEXEC ? O_CLOEXEC : 0)));
 }

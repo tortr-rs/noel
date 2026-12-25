@@ -337,6 +337,7 @@ struct thread;
 #define	SIGIO_ASSERT_LOCKED() mtx_assert(&sigio_lock, MA_OWNED)
 
 extern struct mtx	sigio_lock;
+extern void (*signal_queued_hook)(struct proc *, int);
 
 /* Flags for kern_sigprocmask(). */
 #define	SIGPROCMASK_OLD		0x0001
