@@ -1,6 +1,6 @@
-# cables and Wi-Fi, by DHCP
-type = scripted
-command = /usr/libexec/chamesle/net start
-stop-command = /usr/libexec/chamesle/net stop
+# cables and Wi-Fi: rifle's net looks after every interface
+type = process
+command = /usr/bin/net run
 after = system
-start-timeout = 60
+restart = true
+restart-delay = 2
