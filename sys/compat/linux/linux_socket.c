@@ -2100,6 +2100,16 @@ linux_setsockopt(struct thread *td, struct linux_setsockopt_args *args)
 			pem = pem_find(p);
 			pem->so_timestampns = args->optname;
 			break;
+		case SO_SNDBUF:
+		case SO_RCVBUF:
+			/* Linux takes any size and does what it can */
+			error = copyin(PTRIN(args->optval), &val, sizeof(val));
+			if (error != 0)
+				return (error);
+			val = MAX(val, 4096);
+			error = kern_setsockopt(td, args->s, level, name, &val,
+			    UIO_SYSSPACE, sizeof(val));
+			return (error == ENOBUFS ? 0 : error);
 		default:
 			break;
 		}

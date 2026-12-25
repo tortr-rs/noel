@@ -1725,7 +1725,9 @@ linux_pipe2(struct thread *td, struct linux_pipe2_args *args)
 	int fildes[2];
 	int error, flags;
 
-	if ((args->flags & ~(LINUX_O_NONBLOCK | LINUX_O_CLOEXEC)) != 0)
+	/* O_DIRECT, packets, is taken as a plain pipe */
+	if ((args->flags & ~(LINUX_O_NONBLOCK | LINUX_O_CLOEXEC |
+	    LINUX_O_DIRECT)) != 0)
 		return (EINVAL);
 
 	flags = 0;

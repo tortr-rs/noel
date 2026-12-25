@@ -3234,3 +3234,12 @@ linux_kcmp(struct thread *td, struct linux_kcmp_args *args)
 }
 
 MODULE_DEPEND(linux, mqueuefs, 1, 1, 1);
+
+/* the commands have Linux's numbers */
+int
+linux_membarrier(struct thread *td, struct linux_membarrier_args *args)
+{
+	struct membarrier_args b = { .cmd = args->cmd, .flags = args->flags };
+
+	return (sys_membarrier(td, &b));
+}
