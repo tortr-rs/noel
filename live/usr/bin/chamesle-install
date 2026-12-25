@@ -1,6 +1,6 @@
 #!/bin/sh
-# chamesle-install: puts Chamesle on a whole disk from the live stick: GPT, an ESP, FreeBSD's BIOS boot blocks for
-# machines without UEFI, swap and a UFS root, the live system copied without what is only the stick's, then the
+# chamesle-install: puts Chamesle on a whole disk from the live stick: GPT, an ESP and a BIOS boot partition with
+# mag-boot, swap and a root on UFS, ZFS or ext4, the live system copied without what is only the stick's, then the
 # keyboard, time zone, host name and user you chose. The Wi-Fi networks joined on the stick come along.
 PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
 umask 022
@@ -8,7 +8,7 @@ log=/var/log/chamesle-install.log
 m=/mnt
 d() { bsddialog --backtitle "Chamesle installer" "$@" 3>&1 1>&2 2>&3; }
 out() { clear; echo "Nothing was changed."; exit 1; }
-fail() { umount $m/dev $m/boot/efi $m 2>/dev/null; d --title "It failed" --textbox $log 0 0; clear; echo "chamesle-install: it failed, the log is $log"; exit 1; }
+fail() { umount $m/dev $m/boot/efi $m/home $m 2>/dev/null; [ -n "$pool" ] && zpool export -f $pool 2>/dev/null; d --title "It failed" --textbox $log 0 0; clear; echo "chamesle-install: it failed, the log is $log"; exit 1; }
 [ "$(id -u)" = 0 ] || { echo "chamesle-install: needs root (doas chamesle-install)" >&2; exit 1; }
 
 d --title "Welcome" --yes-label "Continue" --no-label "Leave" --yesno \
@@ -41,6 +41,14 @@ disk=$(d --title "Disk" --menu "Everything on it will be erased." 0 0 10 "$@") |
 bytes=$(diskinfo "$disk" | awk '{ print $3 }')
 [ "$bytes" -ge 6000000000 ] || { d --msgbox "$disk is too small: Chamesle needs 6 GB." 0 0; out; }
 
+# a menu for / : mag-boot reads all three, FreeBSD's loader is only used where mag-boot is not there
+fs=ufs pool=
+if [ -f /boot/mag-boot.efi ]; then
+	set -- ufs "simple and light, good on any machine" zfs "snapshots, checksums, compression; 2 GB of memory or more"
+	[ -x /usr/local/sbin/mke2fs ] && set -- "$@" ext4 "Linux reads and writes it too"
+	fs=$(d --title "File system" --default-item ufs --menu "What the disk is to have" 0 0 4 "$@") || out
+fi
+
 zone=
 while [ -z "$zone" ]; do
 	set --; for a in Africa America Antarctica Asia Atlantic Australia Europe Indian Pacific UTC; do set -- "$@" $a ""; done
@@ -68,7 +76,7 @@ host=$(echo "$host" | tr -cd 'a-zA-Z0-9-'); host=${host:-chamesle}
 
 ram=$(($(sysctl -n hw.physmem) / 1073741824 + 1)); swap=$((ram > 8 ? 8 : ram)); [ $((bytes / 1073741824)) -lt 40 ] && swap=1
 d --title "Install?" --yes-label "Erase $disk and install" --no-label "Leave" --default-no --yesno \
-	"Disk:       $disk, ERASED\nUser:       $user\nComputer:   $host\nTime zone:  $zone\nKeyboard:   $km" 0 0 || out
+	"Disk:       $disk, ERASED\nFiles on:   $fs\nUser:       $user\nComputer:   $host\nTime zone:  $zone\nKeyboard:   $km" 0 0 || out
 
 say() { echo "==> $1" >>$log; d --infobox "$1" 3 60; }
 run() { echo "+ $*" >>$log; "$@" >>$log 2>&1 || fail; }
@@ -80,14 +88,35 @@ run gpart create -s gpt "$disk"
 run gpart add -t freebsd-boot -a 4k -s 512k "$disk"
 run gpart add -t efi -a 1m -s 260m "$disk"
 run gpart add -t freebsd-swap -a 1m -s ${swap}g "$disk"
-run gpart add -t freebsd-ufs -a 1m "$disk"
-run gpart bootcode -b /boot/pmbr -p /boot/gptboot -i 1 "$disk"
+id=$(uuidgen | cut -c1-8)
+case $fs in ufs) t=freebsd-ufs;; zfs) t=freebsd-zfs;; ext4) t=linux-data;; esac
+run gpart add -t $t -a 1m -l "ch$id" "$disk"
+if [ -f /boot/mag-boot.bios ]; then run gpart bootcode -b /boot/mag-boot.mbr -p /boot/mag-boot.bios -i 1 "$disk"
+else run gpart bootcode -b /boot/pmbr -p /boot/gptboot -i 1 "$disk"; fi
 p=${disk}p
 n=0; while [ ! -e /dev/${p}4 ] && [ $n -lt 10 ]; do sleep 1; n=$((n + 1)); done
-id=$(uuidgen | cut -c1-8)
 run newfs_msdos -F 32 -c 1 -L CHAMESLE /dev/${p}2
-run newfs -U -j -L "ch$id" /dev/${p}4
-run mount -o noatime /dev/${p}4 $m
+case $fs in
+ufs)	run newfs -U -j -L "ch$id" /dev/${p}4
+	run mount -o noatime /dev/${p}4 $m
+	from="ufs:/dev/ufs/ch$id" line="/dev/ufs/ch$id	/		ufs	rw,noatime	1	1";;
+ext4)	kldload -nq ext2fs
+	run /usr/local/sbin/mke2fs -q -F -t ext4 -O ^has_journal -L "ch$id" /dev/${p}4
+	run mount -t ext2fs -o noatime /dev/${p}4 $m
+	from="ext2fs:/dev/gpt/ch$id" line="/dev/gpt/ch$id	/		ext2fs	rw,noatime	1	1";;
+zfs)	# a pool of its own name, so that two Chamesles in one machine do not take each other's
+	kldload -nq zfs; pool=ch$id
+	zpool labelclear -f /dev/${p}4 >/dev/null 2>&1
+	run zpool create -f -o cachefile=none -o altroot=$m -o ashift=12 -O compression=lz4 -O atime=off -O mountpoint=none $pool /dev/gpt/ch$id
+	run zfs create -o mountpoint=none $pool/ROOT
+	run zfs create -o canmount=noauto -o mountpoint=/ $pool/ROOT/default
+	run zpool set bootfs=$pool/ROOT/default $pool
+	run zfs mount $pool/ROOT/default
+	run mkdir -p $m/home
+	run zfs create -o mountpoint=legacy $pool/home
+	run mount -t zfs $pool/home $m/home
+	from="zfs:$pool/ROOT/default" line="$pool/home	/home		zfs	rw		0	0";;
+esac
 
 say "Copying Chamesle, this takes a few minutes"
 tar -C / --one-file-system -cf - --exclude ./lost+found --exclude ./mnt --exclude ./tmp --exclude ./var/tmp --exclude ./var/run \
@@ -95,17 +124,19 @@ tar -C / --one-file-system -cf - --exclude ./lost+found --exclude ./mnt --exclud
 mkdir -p $m/mnt $m/var/run $m/boot/efi $m/home $m/dev $m/proc $m/sys $m/run; mkdir -p -m 1777 $m/tmp $m/var/tmp
 run mount -t msdosfs /dev/${p}2 $m/boot/efi
 run mkdir -p $m/boot/efi/EFI/BOOT $m/boot/efi/EFI/chamesle
-run cp /boot/loader.efi $m/boot/efi/EFI/BOOT/BOOTX64.EFI
-run cp /boot/loader.efi $m/boot/efi/EFI/chamesle/loader.efi
+loader=/boot/mag-boot.efi; [ -f $loader ] || loader=/boot/loader.efi
+run cp $loader $m/boot/efi/EFI/BOOT/BOOTX64.EFI
+run cp $loader $m/boot/efi/EFI/chamesle/mag-boot.efi
 
 say "Setting it up"
 cat >$m/etc/fstab <<F
 # device		mount		type	options		dump	pass
-/dev/ufs/ch$id	/		ufs	rw,noatime	1	1
+$line
 /dev/${p}3	none		swap	sw		0	0
 F
-sed -i '/^vfs.root.mountfrom=/d; /^chamesle.live=/d' $m/boot/loader.conf
-echo "vfs.root.mountfrom=\"ufs:/dev/ufs/ch$id\"" >>$m/boot/loader.conf
+sed -i '/^vfs.root.mountfrom=/d; /^chamesle.live=/d; /^zfs_load=/d; /^ext2fs_load=/d' $m/boot/loader.conf
+case $fs in zfs) echo 'zfs_load="YES"' >>$m/boot/loader.conf;; ext4) echo 'ext2fs_load="YES"' >>$m/boot/loader.conf;; esac
+echo "vfs.root.mountfrom=\"$from\"" >>$m/boot/loader.conf
 echo "$host" >$m/etc/hostname
 printf '127.0.0.1\tlocalhost %s\n::1\t\tlocalhost %s\n' "$host" "$host" >$m/etc/hosts
 rm -f $m/etc/hostid $m/etc/ssh/ssh_host_* $m/var/lib/dbus/machine-id $m/etc/machine-id
@@ -126,10 +157,11 @@ echo "$a" | pw -R $m useradd "$user" -c "$name" -m -k /etc/skel -s /usr/local/bi
 pw -R $m usermod root -h - >>$log 2>&1 || fail
 sync
 if [ "$(sysctl -n machdep.bootmethod)" = UEFI ]; then
-	efibootmgr -c -a -L Chamesle -l $m/boot/efi/EFI/chamesle/loader.efi >>$log 2>&1 ||
+	efibootmgr -c -a -L Chamesle -l $m/boot/efi/EFI/chamesle/mag-boot.efi >>$log 2>&1 ||
 		echo "no UEFI entry of its own: the firmware finds EFI/BOOT/BOOTX64.EFI" >>$log
 fi
 cp $log $m/var/log/
-umount $m/boot/efi && umount $m || fail
+umount $m/boot/efi && { [ $fs != zfs ] || umount $m/home; } && umount $m || fail
+[ $fs != zfs ] || { zpool export $pool >>$log 2>&1 || fail; }
 d --title "Done" --yes-label "Restart" --no-label "Stay here" --yesno "Chamesle is installed.\n\nTake the stick out when the screen goes black." 0 0 && svc reboot
 clear
