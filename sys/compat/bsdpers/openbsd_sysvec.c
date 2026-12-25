@@ -577,11 +577,16 @@ struct obsd_fcntl_args { long fd; long cmd; intptr_t arg; };
 static int
 obsd_fcntl(struct thread *td, struct obsd_fcntl_args *a)
 {
+	int error;
+
 	switch (a->cmd) {
 	case 10:		/* F_DUPFD_CLOEXEC */
 		return (kern_fcntl_freebsd(td, a->fd, F_DUPFD_CLOEXEC, a->arg));
 	case 11:		/* F_ISATTY */
-		return (bsdp_isatty(td, a->fd));
+		if ((error = bsdp_isatty(td, a->fd)) == 0 &&
+		    td->td_retval[0] == 0)
+			error = ENOTTY;
+		return (error);
 	case 7:			/* F_GETLK, the old flock */
 		return (kern_fcntl_freebsd(td, a->fd, F_OGETLK, a->arg));
 	case 8:

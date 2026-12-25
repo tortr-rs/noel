@@ -527,6 +527,9 @@ SYSCTL_STRING(_compat_bsdpers, OID_AUTO, openbsd_root, CTLFLAG_RWTUN,
 char bsdp_nbsd_root[MAXPATHLEN] = "/compat/netbsd";
 SYSCTL_STRING(_compat_bsdpers, OID_AUTO, netbsd_root, CTLFLAG_RWTUN,
     bsdp_nbsd_root, sizeof(bsdp_nbsd_root), "NetBSD programs' root");
+char bsdp_dfly_root[MAXPATHLEN] = "/compat/dragonfly";
+SYSCTL_STRING(_compat_bsdpers, OID_AUTO, dragonfly_root, CTLFLAG_RWTUN,
+    bsdp_dfly_root, sizeof(bsdp_dfly_root), "DragonFly programs' root");
 
 /*
  * time as OpenBSD and NetBSD have it: a 64-bit time_t on every arch.

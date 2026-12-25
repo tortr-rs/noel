@@ -29,7 +29,9 @@ base() {
 	    usr/sbin/wpa_supplicant usr/sbin/wpa_cli usr/sbin/wpa_passphrase usr/sbin/kbdcontrol usr/sbin/vidcontrol \
 	    usr/sbin/moused usr/sbin/powerd usr/sbin/ntpd usr/sbin/sshd usr/sbin/pciconf usr/sbin/efibootmgr \
 	    usr/sbin/kldxref usr/sbin/devctl usr/sbin/makefs usr/libexec/getty usr/bin/bsddialog sbin/geom sbin/swapctl usr/sbin/diskinfo sbin/bsdlabel \
-	    sbin/tunefs sbin/ldconfig; do
+	    sbin/tunefs usr/sbin/mixer usr/bin/ssh usr/bin/scp usr/bin/sftp usr/bin/ssh-keygen usr/bin/ssh-agent usr/bin/ssh-add \
+	    usr/libexec/sshd-session usr/libexec/sshd-auth usr/libexec/sftp-server \
+	    sbin/mount_fusefs sbin/mount_cd9660 usr/sbin/acpiconf usr/sbin/usbconfig; do
 		[ -e $h/$f ] || { echo "liveroot: no $f" >&2; continue; }
 		mkdir -p $r/${f%/*}
 		cp -p $h/$f $r/$f
@@ -67,7 +69,8 @@ base() {
 	f=${FREEBSD_SRC:-$src/freebsd-src}
 	cp $f/usr.bin/login/login.conf $f/libexec/getty/gettytab $f/etc/shells $f/sbin/init/ttys $f/lib/libc/net/protocols \
 		$f/usr.sbin/services_mkdb/services $f/lib/libc/rpc/netconfig $f/sbin/devd/devd.conf $f/sbin/dhclient/dhclient.conf $r/etc/
-	mkdir -p $r/etc/defaults $r/etc/pam.d $r/etc/ssl
+	mkdir -p $r/etc/defaults $r/etc/pam.d $r/etc/ssl $r/etc/ssh
+	cp $f/crypto/openssh/ssh_config $f/crypto/openssh/sshd_config $f/crypto/openssh/moduli $r/etc/ssh/
 	cp $f/sbin/devfs/devfs.rules $r/etc/defaults/
 	for p in $f/lib/libpam/pam.d/*; do case ${p##*/} in Makefile*|convert.pl|README*) ;; *) cp $p $r/etc/pam.d/;; esac; done
 	cp $f/crypto/openssl/apps/openssl.cnf $r/etc/ssl/ 2>/dev/null || :

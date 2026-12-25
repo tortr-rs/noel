@@ -122,6 +122,8 @@ mkdir -p $m/usr/local/etc/X11/xorg.conf.d       # for the day X is installed
 mv -f $m/etc/dinit.d/getty-ttyv0.login $m/etc/dinit.d/getty-ttyv0
 mv -f $m/etc/motd.login $m/etc/motd
 echo "$a" | pw -R $m useradd "$user" -c "$name" -m -k /etc/skel -s /usr/local/bin/oksh -G wheel,operator,video -h 0 >>$log 2>&1 || fail
+# root has no password on the stick; on a disk it has none that works, and doas is the way in
+pw -R $m usermod root -h - >>$log 2>&1 || fail
 sync
 if [ "$(sysctl -n machdep.bootmethod)" = UEFI ]; then
 	efibootmgr -c -a -L Chamesle -l $m/boot/efi/EFI/chamesle/loader.efi >>$log 2>&1 ||

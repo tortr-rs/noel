@@ -1,6 +1,6 @@
 # logins over the network; off until you chamber it
 type = process
-command = /usr/sbin/sshd -D
+command = /usr/libexec/chamesle/sshd
 after = net
 restart = true
 restart-delay = 2

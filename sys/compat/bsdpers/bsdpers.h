@@ -137,6 +137,6 @@ int	bsdp_pathconf(struct thread *, const short *, int, const char *, int,
 	    int, int);
 int	bsdp_map_code(struct proc *, const void *, size_t, vm_offset_t *);
 int	bsdp_altroot(struct thread *, const char *);
-extern char bsdp_obsd_root[], bsdp_nbsd_root[];
+extern char bsdp_obsd_root[], bsdp_nbsd_root[], bsdp_dfly_root[];
 
 #endif

@@ -7,6 +7,13 @@ int	openbsd_init(void);
 int	openbsd_fini(void);
 int	netbsd_init(void);
 int	netbsd_fini(void);
+#ifdef __amd64__
+int	dragonfly_init(void);
+int	dragonfly_fini(void);
+#else
+#define	dragonfly_init()	0
+#define	dragonfly_fini()	0
+#endif
 
 static int
 bsdpers_modevent(module_t mod, int type, void *data)
@@ -21,11 +28,21 @@ bsdpers_modevent(module_t mod, int type, void *data)
 			openbsd_fini();
 			return (error);
 		}
+		if ((error = dragonfly_init()) != 0) {
+			netbsd_fini();
+			openbsd_fini();
+			return (error);
+		}
 		return (0);
 	case MOD_UNLOAD:
-		if ((error = netbsd_fini()) != 0)
+		if ((error = dragonfly_fini()) != 0)
 			return (error);
+		if ((error = netbsd_fini()) != 0) {
+			(void)dragonfly_init();
+			return (error);
+		}
 		if ((error = openbsd_fini()) != 0) {
+			(void)dragonfly_init();
 			netbsd_init();
 			return (error);
 		}
