@@ -59,6 +59,17 @@
 #include <ufs/ufs/gjournal.h>
 #endif
 
+/*
+ * May the contents go?  i_effnlink drops at once, i_nlink only when soft
+ * updates have the directory on disk without the name.  Before that a crash
+ * brings the name back, and a file emptied too soon with it.
+ */
+static bool
+ufs_gone(struct vnode *vp, struct inode *ip)
+{
+	return ((vp->v_type == VDIR ? ip->i_effnlink : ip->i_nlink) <= 0);
+}
+
 int
 ufs_need_inactive(struct vop_need_inactive_args *ap)
 {
@@ -78,7 +89,7 @@ ufs_need_inactive(struct vop_need_inactive_args *ap)
 	    (ip->i_effnlink == 0 && DOINGSOFTDEP(vp)) ||
 	    (ip->i_flag & (IN_ACCESS | IN_CHANGE | IN_MODIFIED |
 	    IN_UPDATE)) != 0 ||
-	    (ip->i_effnlink <= 0 && (ip->i_size != 0 || (I_IS_UFS2(ip) &&
+	    (ufs_gone(vp, ip) && (ip->i_size != 0 || (I_IS_UFS2(ip) &&
 	    ip->i_din2->di_extsize != 0))))
 		return (1);
 #ifdef QUOTA
@@ -159,7 +170,7 @@ ufs_inactive(
 	isize = ip->i_size;
 	if (I_IS_UFS2(ip))
 		isize += ip->i_din2->di_extsize;
-	if (ip->i_effnlink <= 0 && isize && !UFS_RDONLY(ip))
+	if (ufs_gone(vp, ip) && isize && !UFS_RDONLY(ip))
 		error = UFS_TRUNCATE(vp, (off_t)0, IO_EXT | IO_NORMAL, NOCRED);
 	if (ip->i_nlink <= 0 && ip->i_mode != 0 && !UFS_RDONLY(ip) &&
 	    (vp->v_iflag & VI_OWEINACT) == 0) {
