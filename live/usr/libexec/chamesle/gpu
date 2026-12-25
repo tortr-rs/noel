@@ -1,7 +1,11 @@
 #!/bin/sh
-# load the driver of every display adapter: Intel's, AMD's, or none and the firmware's frame buffer
+# load the driver of every display adapter: Intel's, AMD's, or none and the firmware's frame buffer, which X has to be
+# told about
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
-[ "$(kenv -q chamesle.safe_graphics)" = YES ] && exit 0
+conf=/usr/local/etc/X11/xorg.conf.d/20-chamesle-gpu.conf
+plain() { mkdir -p ${conf%/*}; printf '# made at boot: no graphics driver, the firmware'"'"'s screen\nSection "Device"\n\tIdentifier "screen"\n\tDriver "scfb"\nEndSection\n' >$conf; exit 0; }
+rm -f $conf
+[ "$(kenv -q chamesle.safe_graphics)" = YES ] && plain
 pciconf -l | awk '/class=0x03/ { print }' | while read -r l; do
 	v=${l#*vendor=0x}; v=${v%% *}; d=${l#*device=0x}; d=${d%% *}
 	case $v in
@@ -10,6 +14,9 @@ pciconf -l | awk '/class=0x03/ { print }' | while read -r l; do
 	1002) kldload -n amdgpu; [ -e /dev/dri/card0 ] || kldload -n radeonkms;;
 	esac
 done
+found=
+[ -n "$(kldstat | grep -E 'i915kms|amdgpu|radeonkms')" ] && found=1
 n=0
-while [ ! -e /dev/dri/card0 ] && [ $n -lt 5 ]; do sleep 1; n=$((n + 1)); done
+while [ -n "$found" ] && [ ! -e /dev/dri/card0 ] && [ $n -lt 5 ]; do sleep 1; n=$((n + 1)); done
+[ -e /dev/dri/card0 ] || plain
 exit 0
