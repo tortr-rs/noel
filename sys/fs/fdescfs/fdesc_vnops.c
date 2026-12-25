@@ -38,6 +38,7 @@
 
 #include <sys/param.h>
 #include <sys/systm.h>
+#include <sys/sysent.h>
 #include <sys/capsicum.h>
 #include <sys/conf.h>
 #include <sys/dirent.h>
@@ -346,6 +347,12 @@ fdesc_lookup(struct vop_lookup_args *ap)
 	traverse = ((cnp->cn_flags & ISLASTCN) == 0 ||
 	    (cnp->cn_flags & TRAILINGSLASH) != 0) &&
 	    (VFSTOFDESC(dvp->v_mount)->flags & FMNT_LINRDLNKF) != 0;
+	/* Linux follows N to the file and opens it anew. */
+	if (!traverse && (cnp->cn_flags & FOLLOW) != 0 &&
+	    fp->f_type == DTYPE_VNODE && fp->f_vnode->v_type != VCHR &&
+	    fp->f_vnode->v_type != VFIFO && SV_CURPROC_ABI() == SV_ABI_LINUX)
+		traverse =
+		    (VFSTOFDESC(dvp->v_mount)->flags & FMNT_LINRDLNKF) != 0;
 	if (traverse && fp->f_type != DTYPE_VNODE) {
 		fdrop(fp, td);
 		filecaps_free(&fcaps);
