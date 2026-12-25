@@ -24,7 +24,8 @@ devfs -m /dev rule applyset
 [ -f /etc/sysctl.conf ] && sed 's/#.*//' /etc/sysctl.conf | while read -r l; do [ -n "$l" ] && sysctl "$l" >/dev/null; done
 km=$(cat /etc/keymap 2>/dev/null)
 [ -n "$km" ] && kbdcontrol -l "$km" </dev/ttyv0
-mkdir -p /var/run/dbus /var/lib/dbus /var/db/ntp /var/run/user
+mkdir -p /var/run/dhclient /var/run/wpa_supplicant /var/run/dbus /var/lib/dbus /var/db/ntp /var/run/user
 /usr/local/bin/dbus-uuidgen --ensure
-rm -f /tmp/.X*-lock
+[ -s /etc/machine-id ] || cp /var/lib/dbus/machine-id /etc/machine-id
+mkdir -p -m 1777 /tmp/.X11-unix /tmp/.ICE-unix
 exit 0

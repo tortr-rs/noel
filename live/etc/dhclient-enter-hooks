@@ -1,0 +1,2 @@
+# dhclient-script writes /etc/resolv.conf itself
+resolvconf_enable=NO

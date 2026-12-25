@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Chamesle desktop launchers
+Exec=/usr/libexec/chamesle/trust-desktop
+NoDisplay=true
+OnlyShowIn=XFCE;

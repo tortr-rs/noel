@@ -26,8 +26,9 @@ esac
 
 # the disks, without the one we run from
 root=$(mount -p | awk '$2 == "/" { print $1 }')
-live=$(glabel status -s 2>/dev/null | awk -v r="${root#/dev/}" '$1 == r { print $3 }')
-live=$(echo "${live:-${root#/dev/}}" | sed 's/[ps][0-9]*[a-h]*$//')
+# (GEOM's own list: a disk, then what is on it; the root's device is one of these)
+live=$(sysctl -n kern.geom.conftxt | awk -v r="${root#/dev/}" '$2 == "DISK" { d = $3 } $3 == r { print d; exit }')
+[ -n "$live" ] || { d --msgbox "Chamesle cannot tell which disk it runs from, so it will not write to any." 0 0; out; }
 set --
 for k in $(sysctl -n kern.disks); do
 	case $k in "$live"|cd*|md*) continue;; esac
@@ -90,7 +91,7 @@ run newfs -U -j -L "ch$id" /dev/${p}4
 run mount -o noatime /dev/${p}4 $m
 
 say "Copying Chamesle, this takes a few minutes"
-tar -C / --one-file-system -cf - --exclude ./mnt --exclude ./tmp --exclude ./var/tmp --exclude ./var/run --exclude ./home/live \
+tar -C / --one-file-system -cf - --exclude ./lost+found --exclude ./mnt --exclude ./tmp --exclude ./var/tmp --exclude ./var/run --exclude ./home/live \
 	--exclude ./var/cache/mag/pkg --exclude ./boot/efi --exclude ./var/log/chamesle-install.log . 2>>$log | tar -C $m -xpf - >>$log 2>&1 || fail
 mkdir -p $m/mnt $m/var/run $m/boot/efi $m/home $m/dev $m/proc $m/sys $m/run; mkdir -p -m 1777 $m/tmp $m/var/tmp
 run mount -t msdosfs /dev/${p}2 $m/boot/efi
@@ -108,8 +109,8 @@ sed -i '/^vfs.root.mountfrom=/d; /^chamesle.live=/d' $m/boot/loader.conf
 echo "vfs.root.mountfrom=\"ufs:/dev/ufs/ch$id\"" >>$m/boot/loader.conf
 echo "$host" >$m/etc/hostname
 printf '127.0.0.1\tlocalhost %s\n::1\t\tlocalhost %s\n' "$host" "$host" >$m/etc/hosts
-rm -f $m/etc/hostid $m/etc/ssh/ssh_host_* $m/var/lib/dbus/machine-id
-cp /usr/share/zoneinfo/$zone $m/etc/localtime; echo "$zone" >$m/var/db/zoneinfo
+rm -f $m/etc/hostid $m/etc/ssh/ssh_host_* $m/var/lib/dbus/machine-id $m/etc/machine-id
+ln -sfn /usr/share/zoneinfo/$zone $m/etc/localtime; echo "$zone" >$m/var/db/zoneinfo
 echo "$vt" >$m/etc/keymap
 {
 	printf 'Section "InputClass"\n\tIdentifier "keyboard"\n\tMatchIsKeyboard "on"\n\tOption "XkbLayout" "%s"\n' "$xl"

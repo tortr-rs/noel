@@ -1,0 +1,7 @@
+#!/bin/sh
+# at login: the launchers Chamesle puts on the desktop are ours, so Xfce need not ask about them
+for f in "$HOME"/Desktop/chamesle-*.desktop; do
+	[ -f "$f" ] && cmp -s "$f" "/usr/local/share/applications/${f##*/}" &&
+		/usr/local/bin/gio set -t string "$f" metadata::xfce-exe-checksum "$(sha256sum "$f" | cut -d' ' -f1)"
+done
+exit 0

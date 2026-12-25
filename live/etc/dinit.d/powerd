@@ -1,6 +1,6 @@
-# the processor's speed
+# the processor's speed, where it can be set
 type = process
-command = /usr/sbin/powerd -f
+command = /bin/sh -c "sysctl -n dev.cpu.0.freq >/dev/null 2>&1 && exec /usr/sbin/powerd -f; exit 0"
 after = system
-restart = true
+restart = on-failure
 restart-delay = 2

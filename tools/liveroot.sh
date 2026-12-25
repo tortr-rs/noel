@@ -25,7 +25,7 @@ base() {
 	    sbin/devd sbin/devfs sbin/mount sbin/umount sbin/mount_msdosfs sbin/mount_nullfs sbin/mdconfig sbin/gpart sbin/newfs \
 	    sbin/newfs_msdos sbin/fsck sbin/fsck_ffs sbin/fsck_msdosfs sbin/zfs sbin/zpool sbin/swapon sbin/dmesg sbin/ping \
 	    sbin/pfctl sbin/ldconfig bin/ps bin/kenv usr/bin/login usr/bin/su usr/bin/passwd usr/bin/top \
-	    usr/bin/tar usr/bin/awk usr/bin/less usr/bin/vi usr/bin/procstat usr/sbin/pw usr/sbin/arp \
+	    usr/bin/tar usr/bin/awk usr/bin/less usr/bin/vi usr/bin/procstat usr/bin/netstat usr/sbin/pw usr/sbin/arp \
 	    usr/sbin/wpa_supplicant usr/sbin/wpa_cli usr/sbin/wpa_passphrase usr/sbin/kbdcontrol usr/sbin/vidcontrol \
 	    usr/sbin/moused usr/sbin/powerd usr/sbin/ntpd usr/sbin/sshd usr/sbin/pciconf usr/sbin/efibootmgr \
 	    usr/sbin/kldxref usr/sbin/devctl usr/sbin/makefs usr/libexec/getty usr/bin/bsddialog sbin/geom sbin/swapctl usr/sbin/diskinfo sbin/bsdlabel \
@@ -37,6 +37,7 @@ base() {
 	for d in lib usr/lib; do
 		(cd $h/$d && find . -maxdepth 1 \( -name '*.so.[0-9]*' -o -name 'pam_*.so*' \) | tar cf - -T -) | tar xpf - --no-fflags -C $r/$d
 	done
+	cp -Rp $h/lib/geom $r/lib/
 	chflags -R 0 $r/bin $r/sbin $r/lib $r/libexec $r/usr/bin $r/usr/sbin $r/usr/lib $r/usr/libexec
 	mkdir -p $r/usr/libexec/chamesle
 	cp $here/live/usr/libexec/chamesle/pwd_mkdb $r/usr/libexec/chamesle/
