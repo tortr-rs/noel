@@ -191,7 +191,7 @@ loop:
 	if (ftype == Fdesc) {
 		if ((fmp->flags & FMNT_RDLNKF) != 0)
 			vp->v_type = VLNK;
-		else if ((fmp->flags & FMNT_LINRDLNKF) != 0)
+		else
 			vp->v_vflag |= VV_READLINK;
 	}
 	error = insmntque1(vp, mp);
@@ -241,6 +241,14 @@ loop:
 	vn_set_state(vp, VSTATE_CONSTRUCTED);
 	*vpp = vp;
 	return (0);
+}
+
+/* Linux programs have links in here however it is mounted */
+static bool
+fdesc_links(struct mount *mp)
+{
+	return ((VFSTOFDESC(mp)->flags & FMNT_LINRDLNKF) != 0 ||
+	    SV_CURPROC_ABI() == SV_ABI_LINUX);
 }
 
 struct fdesc_get_ino_args {
@@ -346,13 +354,12 @@ fdesc_lookup(struct vop_lookup_args *ap)
 	/* A component below /dev/fd/N resolves in the directory N names. */
 	traverse = ((cnp->cn_flags & ISLASTCN) == 0 ||
 	    (cnp->cn_flags & TRAILINGSLASH) != 0) &&
-	    (VFSTOFDESC(dvp->v_mount)->flags & FMNT_LINRDLNKF) != 0;
+	    fdesc_links(dvp->v_mount);
 	/* Linux follows N to the file and opens it anew. */
 	if (!traverse && (cnp->cn_flags & FOLLOW) != 0 &&
 	    fp->f_type == DTYPE_VNODE && fp->f_vnode->v_type != VCHR &&
 	    fp->f_vnode->v_type != VFIFO && SV_CURPROC_ABI() == SV_ABI_LINUX)
-		traverse =
-		    (VFSTOFDESC(dvp->v_mount)->flags & FMNT_LINRDLNKF) != 0;
+		traverse = true;
 	if (traverse && fp->f_type != DTYPE_VNODE) {
 		fdrop(fp, td);
 		filecaps_free(&fcaps);
@@ -513,8 +520,9 @@ fdesc_getattr(struct vop_getattr_args *ap)
 		break;
 
 	case Fdesc:
-		vap->va_type = (VFSTOFDESC(vp->v_mount)->flags &
-		    (FMNT_RDLNKF | FMNT_LINRDLNKF)) == 0 ? VCHR : VLNK;
+		vap->va_type = fdesc_links(vp->v_mount) ||
+		    (VFSTOFDESC(vp->v_mount)->flags & FMNT_RDLNKF) != 0 ?
+		    VLNK : VCHR;
 		vap->va_nlink = 1;
 		vap->va_size = 0;
 		vap->va_rdev = makedev(0, vap->va_fileid);
@@ -603,11 +611,13 @@ fdesc_readdir(struct vop_readdir_args *ap)
 	struct dirent d;
 	struct dirent *dp = &d;
 	int error, i, off, fcnt;
+	bool links;
 
 	if (VTOFDESC(ap->a_vp)->fd_type != Froot)
 		panic("fdesc_readdir: not dir");
 
 	fmp = VFSTOFDESC(ap->a_vp->v_mount);
+	links = (fmp->flags & FMNT_RDLNKF) != 0 || fdesc_links(ap->a_vp->v_mount);
 	if (ap->a_ncookies != NULL)
 		*ap->a_ncookies = 0;
 	if (ap->a_eofflag != NULL)
@@ -646,8 +656,7 @@ fdesc_readdir(struct vop_readdir_args *ap)
 				break;
 			dp->d_namlen = sprintf(dp->d_name, "%d", fcnt);
 			dp->d_reclen = UIO_MX;
-			dp->d_type = (fmp->flags & (FMNT_RDLNKF |
-			    FMNT_LINRDLNKF)) == 0 ? DT_CHR : DT_LNK;
+			dp->d_type = links ? DT_LNK : DT_CHR;
 			dp->d_fileno = i + FD_DESC;
 			dirent_terminate(dp);
 			break;
@@ -704,6 +713,8 @@ fdesc_readlink(struct vop_readlink_args *va)
 	vn = va->a_vp;
 	if (VTOFDESC(vn)->fd_type != Fdesc)
 		panic("fdesc_readlink: not fdescfs link");
+	if (vn->v_type != VLNK && !fdesc_links(vn->v_mount))
+		return (EINVAL);
 	fd_fd = ((struct fdescnode *)vn->v_data)->fd_fd;
 	lockflags = VOP_ISLOCKED(vn);
 	VOP_UNLOCK(vn);

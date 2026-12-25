@@ -46,6 +46,8 @@
 
 #include <security/audit/audit.h>
 
+#include <fs/fdescfs/fdesc.h>
+
 #ifdef COMPAT_LINUX32
 #include <machine/../linux32/linux.h>
 #include <machine/../linux32/linux32_proto.h>
@@ -136,7 +138,7 @@ linux_kern_statat(struct thread *td, int flag, int fd, const char *path,
     enum uio_seg pathseg, struct stat *sbp)
 {
 	struct nameidata nd;
-	int error;
+	int dupfd, error;
 
 	if ((flag & ~(AT_SYMLINK_NOFOLLOW | AT_RESOLVE_BENEATH |
 	    AT_EMPTY_PATH)) != 0)
@@ -156,7 +158,15 @@ linux_kern_statat(struct thread *td, int flag, int fd, const char *path,
 	if (error == 0)
 		translate_vnhook_major_minor(nd.ni_vp, sbp);
 	NDFREE_PNBUF(&nd);
+	/* a link that is still there after following it: fdescfs's, to no path */
+	dupfd = -1;
+	if (error == 0 && (flag & AT_SYMLINK_NOFOLLOW) == 0 &&
+	    S_ISLNK(sbp->st_mode) && nd.ni_vp->v_type != VLNK &&
+	    (nd.ni_vp->v_vflag & VV_READLINK) != 0)
+		dupfd = sbp->st_ino - FD_DESC;
 	vput(nd.ni_vp);
+	if (dupfd >= 0)
+		return (linux_kern_fstat(td, dupfd, sbp));
 #ifdef KTRACE
 	if (KTRPOINT(td, KTR_STRUCT))
 		ktrstat_error(sbp, error);
