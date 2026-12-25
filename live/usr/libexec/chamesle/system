@@ -29,4 +29,6 @@ cp /etc/motd /var/run/motd
 [ -s /etc/machine-id ] || uuidgen | tr -d - >/etc/machine-id
 [ -s /var/lib/dbus/machine-id ] || cp /etc/machine-id /var/lib/dbus/machine-id
 mkdir -p -m 1777 /tmp/.X11-unix /tmp/.ICE-unix
+# from here the kernel talks to dmesg, not over the login
+sysctl kern.consmute=1 >/dev/null
 exit 0

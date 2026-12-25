@@ -105,13 +105,13 @@ system() {
 	for f in dmabuf/dmabuf ttm/ttm drm/drm i915/i915kms amd/amdgpu/amdgpu radeon/radeonkms; do
 		install -m 555 $src/drm-kmod/$f.ko $r/boot/noel/
 	done
-	kldxref $r/boot/noel
-	cp $h/boot/noel/wine.tar $r/boot/noel/wine.tar
+	cp $obj/wine.tar $r/boot/noel/wine.tar
 	# the path it was built in is nobody's business: another of the same length
-	home=$(dirname "$src"); same=$(printf "%-${#home}s" /noel | tr ' ' _)
-	chmod u+w $r/boot/noel/wine.tar $r/boot/noel/*.ko
-	LC_ALL=C perl -pi -e "s{\\Q$home\\E}{$same}g" $r/boot/noel/wine.tar $r/boot/noel/dmabuf.ko $r/boot/noel/ttm.ko \
-		$r/boot/noel/drm.ko $r/boot/noel/i915kms.ko $r/boot/noel/amdgpu.ko $r/boot/noel/radeonkms.ko
+	home=$(dirname "$src"); same=$(echo "$home" | sed 's,[^/],_,g')
+	mhome=$(echo "$home" | sed 's,/,?1,g'); msame=$(echo "$same" | sed 's,/,?1,g')	# as Microsoft's names spell it
+	chmod u+w $r/boot/noel/wine.tar $r/boot/noel/*.ko $r/boot/noel/kernel
+	LC_ALL=C perl -pi -e "s{\\Q$home\\E}{$same}g; s{\\Q$mhome\\E}{$msame}g" $r/boot/noel/wine.tar $r/boot/noel/*.ko $r/boot/noel/kernel
+	kldxref $r/boot/noel
 	[ -d $r/boot/modules ] && kldxref $r/boot/modules
 	cat >$r/boot/loader.conf <<F
 kernel="noel"
@@ -132,6 +132,7 @@ F
 	ln -sf ../usr/libexec/chamesle/shutdown $r/sbin/shutdown
 	for a in reboot halt poweroff; do printf '#!/bin/sh\nexec /usr/bin/svc %s\n' $a >$r/sbin/$a; chmod 755 $r/sbin/$a; done
 	install -o root -m 4555 $src/rifle/rifle $r/usr/bin/doas
+	printf 'permit persist :wheel\npermit nopass :wheel as root cmd chamesle-wifi\n' >$r/etc/doas.conf
 	chmod 600 $r/etc/doas.conf
 	cp $here/live/etc/os-release $r/usr/local/etc/os-release
 	ln -sf /usr/share/zoneinfo/UTC $r/etc/localtime
@@ -143,7 +144,6 @@ F
 	mv $r/etc/motd $r/etc/motd.login; mv $r/etc/motd.live $r/etc/motd
 	grep -q '^al.Pc:' $r/etc/gettytab || printf 'al.Pc:\\\n\t:al=root:tc=Pc:\n' >>$r/etc/gettytab
 	mkdir -p $r/etc/skel $r/home
-	printf 'permit persist :wheel\npermit nopass :wheel as root cmd chamesle-wifi\n' >$r/etc/doas.conf
 	chown -R root:wheel $r/etc $r/boot $r/usr/libexec $r/usr/bin $r/compat 2>/dev/null
 	chmod 4555 $r/usr/bin/doas; for f in login su passwd; do chmod 4555 $r/usr/bin/$f; done
 	rm -rf $r/etc/hostid $r/var/cache/mag/index.old
