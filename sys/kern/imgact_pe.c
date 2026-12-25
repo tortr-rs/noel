@@ -14,8 +14,10 @@
 #include <sys/exec.h>
 #include <sys/imgact.h>
 #include <sys/kernel.h>
+#include <sys/lock.h>
 #include <sys/malloc.h>
 #include <sys/mount.h>
+#include <sys/mutex.h>
 #include <sys/proc.h>
 #include <sys/sbuf.h>
 #include <sys/sysctl.h>
@@ -26,6 +28,35 @@ SYSCTL_DECL(_kern_chamesle);
 static char pe_interp[MAXPATHLEN];
 SYSCTL_STRING(_kern_chamesle, OID_AUTO, pe_interpreter, CTLFLAG_RWTUN,
     pe_interp, sizeof(pe_interp), "Program that runs Windows .exe files");
+
+/* what ps, top and killall call the process: Wine gives it the program's own name */
+static int
+sysctl_comm(SYSCTL_HANDLER_ARGS)
+{
+	struct proc *p = curproc;
+	char buf[MAXCOMLEN + 1];
+	int error;
+
+	PROC_LOCK(p);
+	strlcpy(buf, p->p_comm, sizeof(buf));
+	PROC_UNLOCK(p);
+	error = sysctl_handle_string(oidp, buf, sizeof(buf), req);
+	if (error != 0 || req->newptr == NULL)
+		return (error);
+	if (buf[0] == '\0')
+		return (EINVAL);
+	PROC_LOCK(p);
+	bzero(p->p_comm, sizeof(p->p_comm));
+	strlcpy(p->p_comm, buf, sizeof(p->p_comm));
+	thread_lock(curthread);
+	strlcpy(curthread->td_name, buf, sizeof(curthread->td_name));
+	thread_unlock(curthread);
+	PROC_UNLOCK(p);
+	return (0);
+}
+SYSCTL_PROC(_kern_chamesle, OID_AUTO, comm,
+    CTLTYPE_STRING | CTLFLAG_RW | CTLFLAG_ANYBODY | CTLFLAG_MPSAFE, NULL, 0,
+    sysctl_comm, "A", "This process's name in ps and top");
 
 static void
 wine_mountroot(void *arg __unused)
