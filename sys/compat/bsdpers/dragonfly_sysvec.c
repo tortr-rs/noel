@@ -708,6 +708,16 @@ dfly_mmap(struct thread *td, struct dfly_mmap_args *a)
 	    .mr_prot = a->prot, .mr_flags = flags,
 	    .mr_fd = flags & MAP_ANON ? -1 : a->fd,
 	    .mr_pos = flags & MAP_ANON ? 0 : a->off });
+	/*
+	 * libthread_xu's guard page below the first stack: what we keep free
+	 * for the stack to grow into is one already.
+	 */
+	if (error != 0 && (a->flags & 0x10000) != 0 && a->prot == PROT_NONE &&
+	    (u_long)a->addr < BSDP_USRSTACK &&
+	    (u_long)a->addr >= BSDP_USRSTACK - maxssiz) {
+		td->td_retval[0] = (register_t)a->addr;
+		error = 0;
+	}
 	if (error != 0 && bsdp_debug)
 		printf("%s[%d]: mmap(%p, %#zx, %ld, %#lx, %ld, %#jx) = %d\n",
 		    td->td_proc->p_comm, td->td_proc->p_pid, a->addr, a->len,
