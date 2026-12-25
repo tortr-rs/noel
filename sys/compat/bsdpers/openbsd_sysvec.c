@@ -213,6 +213,8 @@ static const struct bsdp_flag obsd_oflags[] = {
 };
 
 static const struct bsdp_flag obsd_mapflags[] = {
+	{ 0x0800, MAP_EXCL },	/* __MAP_NOREPLACE */
+	{ 0x2000, 0 },		/* __MAP_NOFAULT, MAP_GUARD here */
 	{ 0x4000, MAP_STACK },
 	{ 0x8000, 0 },		/* MAP_CONCEAL */
 	{ 0, 0 }
@@ -669,6 +671,8 @@ obsd_mmap(struct thread *td, struct obsd_mmap_args *a)
 		.mr_pos = a->pos,
 	};
 
+	if ((mr.mr_flags & MAP_FIXED) == 0)
+		mr.mr_flags &= ~MAP_EXCL;
 	if (bsdp_debug > 1)
 		printf("mmap %p %#zx prot %#lx flags %#lx fd %ld off %#jx\n",
 		    a->addr, a->len, a->prot, a->flags, a->fd, (intmax_t)a->pos);

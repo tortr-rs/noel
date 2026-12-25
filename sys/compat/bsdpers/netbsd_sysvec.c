@@ -313,6 +313,9 @@ static const struct bsdp_flag nbsd_oflags[] = {
 };
 
 static const struct bsdp_flag nbsd_mapflags[] = {
+	{ 0x0020, 0 }, { 0x0040, 0 }, { 0x0080, 0 },
+	{ 0x0400, 0 },		/* MAP_TRYFIXED, MAP_STACK here */
+	{ 0x0800, 0 },		/* MAP_WIRED */
 	{ 0x2000, MAP_STACK },
 	{ 0, 0 }
 };
@@ -831,6 +834,19 @@ nbsd_mmap(struct thread *td, struct nbsd_mmap_args *a)
 	};
 
 	return (kern_mmap(td, &mr));
+}
+
+struct nbsd_minherit_args { void *addr; size_t len; long how; };
+
+static int
+nbsd_minherit(struct thread *td, struct nbsd_minherit_args *a)
+{
+	struct minherit_args b = { .addr = a->addr, .len = a->len,
+	    .inherit = a->how == 4 ? INHERIT_ZERO : a->how };
+
+	if (a->how == 3)	/* MAP_INHERIT_DONATE_COPY, nobody has it */
+		return (EINVAL);
+	return (sys_minherit(td, &b));
 }
 
 static int
@@ -2970,7 +2986,7 @@ static struct sysent nbsd_sysent[NBSD_SYS_MAXSYSCALL + 1] = {
 	E(munmap, sys_munmap, 2),
 	E(mprotect, sys_mprotect, 3),
 	E(madvise, sys_madvise, 3),
-	E(minherit, sys_minherit, 3),
+	E(minherit, nbsd_minherit, 3),
 	E(mincore, sys_mincore, 3),
 	E(getgroups, sys_getgroups, 2),
 	E(setgroups, sys_setgroups, 2),
