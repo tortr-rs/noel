@@ -1,0 +1,471 @@
+diff --git a/dlls/kernelbase/debug.c b/dlls/kernelbase/debug.c
+index 07f64bd..65e1112 100644
+--- a/dlls/kernelbase/debug.c
++++ b/dlls/kernelbase/debug.c
+@@ -470,9 +470,6 @@ static BOOL start_debugger( EXCEPTION_POINTERS *epointers, HANDLE event )
+     BOOL ret = FALSE;
+     char buffer[256];
+ 
+-    format_exception_msg( epointers, buffer, sizeof(buffer) );
+-    MESSAGE( "wine: %s (thread %04lx), starting debugger...\n", buffer, GetCurrentThreadId() );
+-
+     InitializeObjectAttributes( &attr, &nameW, 0, 0, NULL );
+     if (!NtOpenKey( &dbg_key, KEY_READ, &attr ))
+     {
+@@ -521,6 +518,12 @@ static BOOL start_debugger( EXCEPTION_POINTERS *epointers, HANDLE event )
+        NtClose( dbg_key );
+     }
+ 
++    /* Noel: no debugger unless one is set. the process ends by the signal any other program would */
++    if (!format) return FALSE;
++
++    format_exception_msg( epointers, buffer, sizeof(buffer) );
++    MESSAGE( "wine: %s (thread %04lx), starting debugger...\n", buffer, GetCurrentThreadId() );
++
+     if (format)
+     {
+         size_t format_size = lstrlenW( format ) + 2*20;
+diff --git a/dlls/mscoree/mscoree_main.c b/dlls/mscoree/mscoree_main.c
+index 4168ebc..bc0d03c 100644
+--- a/dlls/mscoree/mscoree_main.c
++++ b/dlls/mscoree/mscoree_main.c
+@@ -769,6 +769,9 @@ static BOOL invoke_appwiz(void)
+     LONG len;
+     BOOL ret;
+ 
++    /* Noel: a first start asks nothing. it is asked when a program wants it */
++    if (GetEnvironmentVariableW( L"WINEBOOTSTRAPMODE", NULL, 0 )) return FALSE;
++
+     static const WCHAR controlW[] = {'\\','c','o','n','t','r','o','l','.','e','x','e',0};
+     static const WCHAR argsW[] =
+         {' ','a','p','p','w','i','z','.','c','p','l',' ','i','n','s','t','a','l','l','_','m','o','n','o',0};
+diff --git a/dlls/mshtml/nsembed.c b/dlls/mshtml/nsembed.c
+index 62e1922..acd9fe4 100644
+--- a/dlls/mshtml/nsembed.c
++++ b/dlls/mshtml/nsembed.c
+@@ -413,6 +413,9 @@ static BOOL install_wine_gecko(void)
+     static const WCHAR controlW[] = L"\\control.exe";
+     static const WCHAR argsW[] = L" appwiz.cpl install_gecko";
+ 
++    /* Noel: a first start asks nothing. it is asked when a program wants it */
++    if (GetEnvironmentVariableW( L"WINEBOOTSTRAPMODE", NULL, 0 )) return FALSE;
++
+     len = GetSystemDirectoryW(app, MAX_PATH-ARRAY_SIZE(controlW));
+     memcpy(app+len, controlW, sizeof(controlW));
+ 
+diff --git a/dlls/ntdll/unix/debug.c b/dlls/ntdll/unix/debug.c
+index 53516b9..b0123b1 100644
+--- a/dlls/ntdll/unix/debug.c
++++ b/dlls/ntdll/unix/debug.c
+@@ -56,7 +56,8 @@ struct debug_info
+ C_ASSERT( sizeof(struct debug_info) == 0x800 );
+ 
+ static struct debug_info initial_info;  /* debug info for initial thread */
+-static unsigned char default_flags = (1 << __WINE_DBCL_ERR) | (1 << __WINE_DBCL_FIXME);
++/* Noel: a Windows program is as quiet in the terminal as any other. WINEDEBUG=err+all,fixme+all brings them back */
++static unsigned char default_flags = 0;
+ static int nb_debug_options = -1;
+ static int options_size;
+ static struct __wine_debug_channel *debug_options;
+diff --git a/dlls/ntdll/unix/env.c b/dlls/ntdll/unix/env.c
+index 78de98f..d1ff45b 100644
+--- a/dlls/ntdll/unix/env.c
++++ b/dlls/ntdll/unix/env.c
+@@ -35,6 +35,10 @@
+ #include <sys/ioctl.h>
+ #include <sys/stat.h>
+ #include <unistd.h>
++#ifdef __FreeBSD__
++# include <sys/types.h>
++# include <sys/sysctl.h>
++#endif
+ #ifdef HAVE_SYS_PRCTL_H
+ # include <sys/prctl.h>
+ #endif
+@@ -489,14 +493,37 @@ static void set_process_name( const char *name )
+ {
+     const char *p;
+ 
+-#ifdef HAVE_SETPROCTITLE
+-    setproctitle("-%s", name );
++#ifdef __FreeBSD__
++    {   /* the command line, as ps shows any other program's */
++        int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_ARGS, getpid() };
++        int i, limit = 256;
++        size_t len, pos = 0, size = sizeof(limit);
++        char args[4096];
++
++        sysctlbyname( "kern.ps_arg_cache_limit", &limit, &size, NULL, 0 );
++        limit = min( limit - 16, sizeof(args) );  /* the kernel counts its header */
++        for (i = 0; i < main_argc && main_argv[i]; i++, pos += len)
++        {
++            const char *arg = main_argv[i];
++
++            if (!i && strrchr( arg, '\\' )) arg = strrchr( arg, '\\' ) + 1;
++            len = strlen( arg ) + 1;
++            if (pos + len > limit) break;
++            memcpy( args + pos, arg, len );
++        }
++        if (pos) sysctl( mib, 4, NULL, NULL, args, pos );
++    }
++#elif defined(HAVE_SETPROCTITLE)
++    setproctitle( "-%s", name );
+ #endif
+     if ((p = strrchr( name, '\\' ))) name = p + 1;
+     if ((p = strrchr( name, '/' ))) name = p + 1;
+ #ifdef HAVE_SETPROGNAME
+     setprogname( name );
+ #endif
++#ifdef __FreeBSD__  /* Noel: the name in ps, top and killall */
++    sysctlbyname( "kern.chamesle.comm", NULL, NULL, name, strlen(name) + 1 );
++#endif
+ #ifdef HAVE_PRCTL
+ #ifndef PR_SET_NAME
+ # define PR_SET_NAME 15
+@@ -2071,6 +2098,13 @@ void init_startup_info(void)
+     if (!startup_info_size)
+     {
+         params = build_initial_params();
++#ifdef __FreeBSD__
++        if (main_image_info.SubSystemType == IMAGE_SUBSYSTEM_WINDOWS_GUI && !getenv( "DISPLAY" ))
++        {
++            const char *name = strrchr( main_argv[0], '/' );
++            fprintf( stderr, "%s: there is no X here to show its windows\n", name ? name + 1 : main_argv[0] );
++        }
++#endif
+         init_peb( params );
+         return;
+     }
+diff --git a/dlls/ntdll/unix/loader.c b/dlls/ntdll/unix/loader.c
+index b981480..fa5ed27 100644
+--- a/dlls/ntdll/unix/loader.c
++++ b/dlls/ntdll/unix/loader.c
+@@ -440,6 +440,11 @@ char *get_alternate_wineloader( WORD machine )
+     else if (alt_build_dir)
+         asprintf( &ret, "%s/loader/wine", alt_build_dir );
+ 
++    if (ret && access( ret, X_OK ))  /* one loader runs both */
++    {
++        free( ret );
++        ret = NULL;
++    }
+     return ret;
+ }
+ 
+@@ -1106,6 +1111,84 @@ static NTSTATUS open_builtin_pe_file( const char *name, OBJECT_ATTRIBUTES *attr,
+ }
+ 
+ 
++/* Noel: DXVK and VKD3D-Proton are in lib/wine/dxvk, and are the d3d dlls where the graphics card's Vulkan has what they
++ * need. Everywhere else wined3d and vkd3d stay. CHAMESLE_D3D=dxvk or =wine decides it by hand. */
++struct vk_app { unsigned type; void *next; const char *app; unsigned app_ver; const char *engine; unsigned engine_ver, api; };
++struct vk_create { unsigned type; void *next; unsigned flags; struct vk_app *app; unsigned nlayers; void *layers; unsigned nexts; void *exts; };
++struct vk_ext { char name[256]; unsigned version; };
++
++static BOOL vulkan_does_dxvk(void)
++{
++    static const char * const want[] = { "VK_KHR_load_store_op_none", "VK_KHR_maintenance5", "VK_KHR_maintenance6",
++                                         "VK_EXT_depth_clip_enable", "VK_EXT_robustness2" };
++    struct vk_app app = { 0, NULL, "chamesle", 1, "chamesle", 1, 3 << 12 | 1 << 22 };
++    struct vk_create create = { 1, NULL, 0, &app, 0, NULL, 0, NULL };
++    void *lib, *inst = NULL, *devs[16];
++    void *(*gipa)(void *, const char *);
++    int (*create_instance)(const struct vk_create *, const void *, void **);
++    void (*destroy_instance)(void *, const void *);
++    int (*enum_devs)(void *, unsigned *, void **);
++    int (*enum_exts)(void *, const char *, unsigned *, struct vk_ext *);
++    void (*props)(void *, void *);
++    unsigned i, j, k, n = 16, m, have, *buf;
++    struct vk_ext *e;
++    BOOL ret = FALSE;
++
++    if (!(lib = dlopen( "libvulkan.so.1", RTLD_NOW ))) return FALSE;
++    if (!(gipa = dlsym( lib, "vkGetInstanceProcAddr" )) || !(create_instance = gipa( NULL, "vkCreateInstance" )) ||
++        create_instance( &create, NULL, &inst ))
++    {
++        dlclose( lib );
++        return FALSE;
++    }
++    destroy_instance = gipa( inst, "vkDestroyInstance" );
++    enum_devs = gipa( inst, "vkEnumeratePhysicalDevices" );
++    enum_exts = gipa( inst, "vkEnumerateDeviceExtensionProperties" );
++    props = gipa( inst, "vkGetPhysicalDeviceProperties" );
++    buf = calloc( 1, 8192 );
++    if (buf && enum_devs( inst, &n, devs ) >= 0)
++    {
++        for (i = 0; i < n && !ret; i++)
++        {
++            props( devs[i], buf );  /* apiVersion, driverVersion, vendorID, deviceID, deviceType */
++            if (buf[0] < (1 << 22 | 3 << 12) || buf[4] == 4 /* cpu */) continue;
++            m = 0;
++            if (enum_exts( devs[i], NULL, &m, NULL ) || !(e = calloc( m, sizeof(*e) ))) continue;
++            if (enum_exts( devs[i], NULL, &m, e ) >= 0)
++            {
++                for (j = have = 0; j < ARRAY_SIZE(want); j++)
++                    for (k = 0; k < m; k++) if (!strcmp( e[k].name, want[j] )) { have++; break; }
++                ret = have == ARRAY_SIZE(want);
++            }
++            free( e );
++        }
++    }
++    free( buf );
++    destroy_instance( inst, NULL );
++    dlclose( lib );
++    return ret;
++}
++
++static BOOL use_dxvk( const char *name )
++{
++    static const char * const dlls[] = { "d3d8.dll", "d3d9.dll", "d3d10core.dll", "d3d11.dll", "dxgi.dll", "d3d12.dll", "d3d12core.dll" };
++    static int state = -1;
++    const char *env;
++    unsigned int i;
++
++    for (i = 0; i < ARRAY_SIZE(dlls); i++) if (!strcmp( name, dlls[i] )) break;
++    if (i == ARRAY_SIZE(dlls)) return FALSE;
++    if (state < 0)
++    {
++        env = getenv( "CHAMESLE_D3D" );
++        if (env && !strcmp( env, "dxvk" )) state = 1;
++        else if (env && !strcmp( env, "wine" )) state = 0;
++        else state = vulkan_does_dxvk();
++    }
++    return state;
++}
++
++
+ /***********************************************************************
+  *           find_builtin_dll
+  */
+@@ -1141,7 +1224,7 @@ static NTSTATUS find_builtin_dll( UNICODE_STRING *nt_name, ANSI_STRING *exp_name
+             pe_build_dir = alt_build_dir;
+         maxlen = max( strlen(build_dir), strlen(pe_build_dir) ) + sizeof("/programs/") + len;
+     }
+-    maxlen = max( maxlen, dll_path_maxlen + 1 ) + len + sizeof("/aarch64-windows") + sizeof(".so");
++    maxlen = max( maxlen, dll_path_maxlen + 1 ) + len + sizeof("/dxvk/aarch64-windows") + sizeof(".so");
+ 
+     if (!(file = malloc( maxlen ))) return STATUS_NO_MEMORY;
+ 
+@@ -1190,6 +1273,20 @@ static NTSTATUS find_builtin_dll( UNICODE_STRING *nt_name, ANSI_STRING *exp_name
+         if (status != STATUS_DLL_NOT_FOUND) goto done;
+     }
+ 
++    if (use_dxvk( file + pos + 1 ))
++    {
++        for (i = 0; dll_paths[i]; i++)
++        {
++            ptr = prepend( file + pos, pe_dir, strlen(pe_dir) );
++            ptr = prepend( ptr, "/dxvk", 5 );
++            ptr = prepend( ptr, dll_paths[i], strlen(dll_paths[i]) );
++            status = open_builtin_pe_file( ptr, &attr, module, size_ptr, image_info, limit_low, limit_high,
++                                           load_machine, FALSE, offset );
++            if (!status) goto done;
++        }
++        status = STATUS_DLL_NOT_FOUND;
++    }
++
+     for (i = 0; dll_paths[i]; i++)
+     {
+         ptr = file + pos;
+@@ -2093,6 +2190,12 @@ DECLSPEC_EXPORT void __wine_main( int argc, char *argv[] )
+     main_argc = argc;
+     main_argv = argv;
+ 
++    /* these talk on stderr */
++    setenv( "DXVK_LOG_LEVEL", "none", 0 );
++    setenv( "VKD3D_DEBUG", "none", 0 );
++    setenv( "VKD3D_SHADER_DEBUG", "none", 0 );
++    setenv( "EGL_LOG_LEVEL", "fatal", 0 );
++
+     init_paths();
+     if (!getenv( "WINELOADERNOEXEC" ) || argc <= 1) check_command_line( argc, argv );
+     unsetenv( "WINELOADERNOEXEC" );
+diff --git a/dlls/ntdll/unix/server.c b/dlls/ntdll/unix/server.c
+index 17848a1..5761995 100644
+--- a/dlls/ntdll/unix/server.c
++++ b/dlls/ntdll/unix/server.c
+@@ -46,6 +46,7 @@
+ #include <sys/mman.h>
+ #include <sys/socket.h>
+ #include <sys/wait.h>
++#include <limits.h>
+ #ifdef HAVE_SYS_UN_H
+ #include <sys/un.h>
+ #endif
+@@ -1319,6 +1320,22 @@ static const char *init_server_dir( dev_t dev, ino_t ino )
+  *
+  * Setup the wine configuration dir.
+  */
++/* Noel: a new prefix is a copy of the one that comes with Wine, in place of wineboot's long first run */
++static void prefix_from_template(void)
++{
++    char script[PATH_MAX];
++    pid_t pid;
++    int status;
++
++    if (!data_dir || snprintf( script, sizeof(script), "%s/prefix/new", data_dir ) >= sizeof(script) || access( script, R_OK )) return;
++    if (!(pid = fork()))
++    {
++        execl( "/bin/sh", "sh", script, config_dir, data_dir, NULL );
++        _exit( 127 );
++    }
++    if (pid > 0) while (waitpid( pid, &status, 0 ) == -1 && errno == EINTR) {}
++}
++
+ static int setup_config_dir(void)
+ {
+     char *p, *dir;
+@@ -1339,7 +1356,7 @@ static int setup_config_dir(void)
+         free( dir );
+         mkdir( config_dir, 0777 );
+         if (chdir( config_dir ) == -1) fatal_perror( "chdir to %s", config_dir );
+-        MESSAGE( "wine: created the configuration directory '%s'\n", config_dir );
++        prefix_from_template();
+     }
+ 
+     if (stat( ".", &st ) == -1) fatal_perror( "stat %s", config_dir );
+diff --git a/dlls/ntdll/unix/system.c b/dlls/ntdll/unix/system.c
+index a6854ec..70fd0d2 100644
+--- a/dlls/ntdll/unix/system.c
++++ b/dlls/ntdll/unix/system.c
+@@ -73,7 +73,9 @@
+ # include <mach/vm_map.h>
+ #endif
+ 
+-#if defined(HAVE_LIBHWLOC)
++#if defined(__FreeBSD__) && defined(__x86_64__)
++# include <cpuid.h>
++#elif defined(HAVE_LIBHWLOC)
+ # include <hwloc.h>
+ #endif
+ 
+@@ -1500,6 +1502,58 @@ static NTSTATUS create_logical_proc_info(void)
+     return STATUS_SUCCESS;
+ }
+ 
++#elif defined(__FreeBSD__) && defined(__x86_64__)
++
++/* Noel: cores from the scheduler, caches from cpuid, no library. threads of a core have numbers next to each other */
++static NTSTATUS create_logical_proc_info(void)
++{
++    unsigned int regs[4], leaf = 4, i, cpu, ncpu = 1, cores = 1, share, threads;
++    size_t len = sizeof(ncpu);
++    ULONG_PTR all, mask;
++    char vendor[13] = "";
++
++    sysctlbyname( "hw.ncpu", &ncpu, &len, NULL, 0 );
++    len = sizeof(cores);
++    if (sysctlbyname( "kern.smp.cores", &cores, &len, NULL, 0 ) || !cores || cores > ncpu) cores = ncpu;
++    ncpu = min( max( ncpu, 1 ), 64 );
++    threads = max( ncpu / min( cores, ncpu ), 1 );
++    all = ncpu == 64 ? ~(ULONG_PTR)0 : ((ULONG_PTR)1 << ncpu) - 1;
++
++    if (!logical_proc_info_add_by_id( RelationProcessorPackage, 0, all )) return STATUS_NO_MEMORY;
++    for (cpu = 0; cpu < ncpu; cpu += threads)
++    {
++        mask = (((ULONG_PTR)1 << threads) - 1) << cpu & all;
++        if (!logical_proc_info_add_by_id( RelationProcessorCore, cpu / threads, mask )) return STATUS_NO_MEMORY;
++    }
++
++    __cpuid( 0, regs[0], regs[1], regs[2], regs[3] );
++    memcpy( vendor, &regs[1], 4 ); memcpy( vendor + 4, &regs[3], 4 ); memcpy( vendor + 8, &regs[2], 4 );
++    if (!strcmp( vendor, "AuthenticAMD" )) leaf = 0x8000001d;
++    else if (regs[0] < 4) leaf = 0;
++    for (i = 0; leaf && i < 8; i++)
++    {
++        CACHE_DESCRIPTOR cache;
++
++        __cpuid_count( leaf, i, regs[0], regs[1], regs[2], regs[3] );
++        if (!(regs[0] & 0x1f)) break;
++        memset( &cache, 0, sizeof(cache) );
++        cache.Level = regs[0] >> 5 & 7;
++        cache.Type = (regs[0] & 0x1f) == 1 ? CacheData : (regs[0] & 0x1f) == 2 ? CacheInstruction : CacheUnified;
++        cache.LineSize = (regs[1] & 0xfff) + 1;
++        cache.Associativity = regs[0] & 0x200 ? 0xff /* fully */ : (regs[1] >> 22) + 1;
++        cache.Size = ((regs[1] >> 22) + 1) * ((regs[1] >> 12 & 0x3ff) + 1) * cache.LineSize * (regs[2] + 1);
++        for (share = 1; share < (regs[0] >> 14 & 0xfff) + 1; share *= 2) {}
++        for (cpu = 0; cpu < ncpu; cpu += share)
++        {
++            mask = share >= 64 ? all : (((ULONG_PTR)1 << share) - 1) << cpu & all;
++            if (!logical_proc_info_add_cache( mask, &cache )) return STATUS_NO_MEMORY;
++        }
++    }
++    if (!logical_proc_info_add_numa_node( all, 0 )) return STATUS_NO_MEMORY;
++    if (!logical_proc_info_add_group( ncpu, all )) return STATUS_NO_MEMORY;
++    return STATUS_SUCCESS;
++}
++
+ #elif defined(HAVE_LIBHWLOC)
+ 
+ static NTSTATUS add_hwloc_cache(hwloc_obj_t obj, int level)
+diff --git a/dlls/ntdll/unix/thread.c b/dlls/ntdll/unix/thread.c
+index 7a53e9b..4389a12 100644
+--- a/dlls/ntdll/unix/thread.c
++++ b/dlls/ntdll/unix/thread.c
+@@ -83,8 +83,35 @@ WINE_DECLARE_DEBUG_CHANNEL(threadname);
+ 
+ static LONG nb_threads = 1;
+ 
++/* Noel: what the shell sees of a crash or a ^C is the signal, as from any other program */
++static void exit_by_signal( NTSTATUS status )
++{
++    sigset_t set;
++    int sig;
++
++    switch (status)
++    {
++    case STATUS_CONTROL_C_EXIT:           sig = SIGINT; break;
++    case STATUS_ACCESS_VIOLATION:
++    case STATUS_STACK_OVERFLOW:
++    case STATUS_IN_PAGE_ERROR:            sig = SIGSEGV; break;
++    case STATUS_ILLEGAL_INSTRUCTION:
++    case STATUS_PRIVILEGED_INSTRUCTION:   sig = SIGILL; break;
++    case STATUS_INTEGER_DIVIDE_BY_ZERO:
++    case STATUS_FLOAT_DIVIDE_BY_ZERO:     sig = SIGFPE; break;
++    case STATUS_STACK_BUFFER_OVERRUN:     sig = SIGABRT; break;
++    default: return;
++    }
++    signal( sig, SIG_DFL );
++    sigemptyset( &set );
++    sigaddset( &set, sig );
++    pthread_sigmask( SIG_UNBLOCK, &set, NULL );
++    kill( getpid(), sig );
++}
++
+ static inline int get_unix_exit_code( NTSTATUS status )
+ {
++    exit_by_signal( status );
+     /* prevent a nonzero exit code to end up truncated to zero in unix */
+     if (status && !(status & 0xff)) return 1;
+     return status;
+diff --git a/loader/wine.inf.in b/loader/wine.inf.in
+index 3ca8f7b..672fcbf 100644
+--- a/loader/wine.inf.in
++++ b/loader/wine.inf.in
+@@ -414,8 +414,6 @@ HKLM,%CurrentVersion%,"ProgramFilesDir (Arm)",,"%16422%"
+ HKLM,%CurrentVersion%,"CommonFilesDir (Arm)",,"%16427%"
+ 
+ [Debugger]
+-HKLM,%CurrentVersionNT%\AeDebug,"Debugger",2,"winedbg --auto %ld %ld"
+-HKLM,%CurrentVersionNT%\AeDebug,"Auto",2,"1"
+ HKCU,Software\Wine\Debug,"RelayExclude",2,"ntdll.RtlEnterCriticalSection;ntdll.RtlTryEnterCriticalSection;ntdll.RtlLeaveCriticalSection;kernel32.48;kernel32.49;kernel32.94;kernel32.95;kernel32.96;kernel32.97;kernel32.98;kernel32.TlsGetValue;kernel32.TlsSetValue;kernel32.FlsGetValue;kernel32.FlsSetValue;kernel32.SetLastError"
+ HKCU,Software\Wine\Debug,"RelayFromExclude",2,"winex11.drv;winemac.drv;user32;gdi32;advapi32;kernel32"
+ 
+diff --git a/programs/explorer/desktop.c b/programs/explorer/desktop.c
+index ce70c5d..cda1dc7 100644
+--- a/programs/explorer/desktop.c
++++ b/programs/explorer/desktop.c
+@@ -1049,6 +1049,13 @@ static void load_graphics_driver( const WCHAR *driver, GUID *guid )
+         }
+         name = next;
+     }
++    if (!module && !null_driver)
++    {
++        /* Noel: no X is no reason to fail. what only makes a window to work with it still can */
++        TRACE( "%s\n", error );
++        wcscpy( libname, L"null" );
++        null_driver = TRUE;
++    }
+ 
+     TRACE( "display %s driver %s\n", debugstr_guid(guid), debugstr_w(libname) );
+ 
