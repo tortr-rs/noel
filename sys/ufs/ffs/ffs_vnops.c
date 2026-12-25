@@ -69,6 +69,7 @@
 #include <sys/bio.h>
 #include <sys/systm.h>
 #include <sys/buf.h>
+#include <sys/chamesle.h>
 #include <sys/conf.h>
 #include <sys/extattr.h>
 #include <sys/fcntl.h>
@@ -1539,7 +1540,9 @@ ffs_close_ea(struct vnode *vp, int commit, struct ucred *cred, struct thread *td
 		luio.uio_segflg = UIO_SYSSPACE;
 		luio.uio_rw = UIO_WRITE;
 		luio.uio_td = td;
-		error = ffs_extwrite(vp, &luio, IO_EXT | IO_SYNC, cred);
+		/* 2: like data, soft updates keep it in order */
+		error = ffs_extwrite(vp, &luio, IO_EXT |
+		    (commit == 2 && DOINGSOFTDEP(vp) ? 0 : IO_SYNC), cred);
 		if (error == 0 && ip->i_ea_len == 0)
 			truncate = true;
 	}
@@ -1945,7 +1948,10 @@ ffs_setextattr(
 	ip->i_ea_area = eae;
 	ip->i_ea_len = easize;
 	free(tmp, M_TEMP);
-	error = ffs_close_ea(vp, 1, ap->a_cred, ap->a_td);
+	/* every new file gets this one: not worth waiting for the disk */
+	error = ffs_close_ea(vp, ap->a_attrnamespace ==
+	    EXTATTR_NAMESPACE_SYSTEM && strcmp(ap->a_name,
+	    CHAMESLE_ORIGIN_ATTR) == 0 ? 2 : 1, ap->a_cred, ap->a_td);
 	return (error);
 }
 
