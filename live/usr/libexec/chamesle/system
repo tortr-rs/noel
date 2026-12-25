@@ -26,6 +26,7 @@ km=$(cat /etc/keymap 2>/dev/null)
 [ -n "$km" ] && kbdcontrol -l "$km" </dev/ttyv0
 mkdir -p /var/run/dhclient /var/run/wpa_supplicant /var/run/dbus /var/lib/dbus /var/db/ntp /var/run/user
 cp /etc/motd /var/run/motd
+: >/var/run/utx.active
 [ -s /etc/machine-id ] || uuidgen | tr -d - >/etc/machine-id
 [ -s /var/lib/dbus/machine-id ] || cp /etc/machine-id /var/lib/dbus/machine-id
 mkdir -p -m 1777 /tmp/.X11-unix /tmp/.ICE-unix

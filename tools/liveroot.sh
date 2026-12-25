@@ -71,10 +71,11 @@ base() {
 	cp $f/sbin/devfs/devfs.rules $r/etc/defaults/
 	for p in $f/lib/libpam/pam.d/*; do case ${p##*/} in Makefile*|convert.pl|README*) ;; *) cp $p $r/etc/pam.d/;; esac; done
 	cp $f/crypto/openssl/apps/openssl.cnf $r/etc/ssl/ 2>/dev/null || :
+	find $r/etc -type f -exec chmod 644 {} +	# a source tree's modes are its owner's
 	for d in misc zoneinfo vt syscons certs; do [ -d $h/usr/share/$d ] && cp -Rp $h/usr/share/$d $r/usr/share/; done
 	# the accounts of a new system, not of the machine that builds it: FreeBSD's own from its source tree
 	for f in master.passwd group; do cp ${FREEBSD_SRC:-$src/freebsd-src}/etc/$f $r/etc/$f; done
-	chmod 600 $r/etc/master.passwd
+	chmod 600 $r/etc/master.passwd; chmod 644 $r/etc/group
 	sh $here/live/usr/libexec/chamesle/pwd_mkdb -d $r/etc -p $r/etc/master.passwd
 	printf 'freebsd https://pkg.freebsd.org/FreeBSD:15:amd64/quarterly\n' >$r/etc/mag/repos
 }
@@ -98,6 +99,7 @@ system() {
 	cp -R $h/boot/defaults $h/boot/fonts $r/boot/
 	mkdir -p $r/boot/lua $r/boot/firmware
 	cp ${FREEBSD_SRC:-$src/freebsd-src}/stand/lua/*.lua $r/boot/lua/
+	chmod 644 $r/boot/lua/*.lua
 	cp $h/boot/firmware/intel-ucode.bin $r/boot/firmware/ 2>/dev/null || :
 	cp $h/boot/device.hints $h/boot/loader $h/boot/loader.efi $h/boot/pmbr $h/boot/gptboot $h/boot/loader.help.bios $r/boot/ 2>/dev/null || :
 	for f in $h/boot/noel/*.ko; do cp $f $r/boot/noel/; done
