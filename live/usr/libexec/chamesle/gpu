@@ -1,0 +1,15 @@
+#!/bin/sh
+# load the driver of every display adapter: Intel's, AMD's, or none and the firmware's frame buffer
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+[ "$(kenv -q chamesle.safe_graphics)" = YES ] && exit 0
+pciconf -l | awk '/class=0x03/ { print }' | while read -r l; do
+	v=${l#*vendor=0x}; v=${v%% *}; d=${l#*device=0x}; d=${d%% *}
+	case $v in
+	8086) kldload -n i915kms;;
+	# amdgpu first; what is too old for it is radeon's
+	1002) kldload -n amdgpu; [ -e /dev/dri/card0 ] || kldload -n radeonkms;;
+	esac
+done
+n=0
+while [ ! -e /dev/dri/card0 ] && [ $n -lt 5 ]; do sleep 1; n=$((n + 1)); done
+exit 0

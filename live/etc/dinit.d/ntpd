@@ -1,0 +1,6 @@
+# the clock, from the network
+type = process
+command = /usr/sbin/ntpd -n -g -c /etc/ntp.conf -f /var/db/ntp/ntpd.drift
+after = net
+restart = true
+restart-delay = 2

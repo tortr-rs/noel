@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install Chamesle
+Comment=Put Chamesle on this computer's disk
+Exec=xfce4-terminal --hide-menubar --title "Install Chamesle" --geometry 90x30 -x doas chamesle-install
+Icon=system-software-install
+Categories=System;

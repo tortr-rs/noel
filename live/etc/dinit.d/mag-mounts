@@ -1,0 +1,4 @@
+# what the Linux families in /compat see of the system
+type = scripted
+command = /usr/bin/mag mounts
+after = system

@@ -1,0 +1,4 @@
+#!/bin/sh
+# shutdown [-p|-r|-h] now, for the desktop: winchester does it
+for a; do case $a in -r) exec /usr/bin/svc reboot;; -h) exec /usr/bin/svc halt;; esac; done
+exec /usr/bin/svc poweroff

@@ -1,0 +1,6 @@
+# D-Bus, the desktop's messages
+type = process
+command = /usr/local/bin/dbus-daemon --system --nofork --nopidfile
+after = system
+restart = true
+restart-delay = 2

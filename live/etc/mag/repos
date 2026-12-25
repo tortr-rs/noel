@@ -1,0 +1,6 @@
+freebsd https://pkg.freebsd.org/FreeBSD:15:amd64/quarterly
+freebsd https://pkg.freebsd.org/FreeBSD:15:amd64/kmods_quarterly_2
+pkgsrc https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/x86_64/11.0/All
+openbsd https://cdn.openbsd.org/pub/OpenBSD/8.0/packages/amd64
+dragonfly https://avalon.dragonflybsd.org/dports/dragonfly:6.4:x86:64/LATEST
+gentoo https://distfiles.gentoo.org/snapshots/gentoo-latest.tar.xz

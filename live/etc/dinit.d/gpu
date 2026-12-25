@@ -1,0 +1,5 @@
+# the graphics driver this machine wants
+type = scripted
+command = /usr/libexec/chamesle/gpu
+after = system
+start-timeout = 90

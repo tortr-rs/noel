@@ -1,0 +1,51 @@
+#!/bin/sh
+# chamesle-wifi: pick a Wi-Fi network and join it. as root (doas chamesle-wifi)
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+conf=/etc/wpa_supplicant.conf
+d() { bsddialog --backtitle "Chamesle" --title "Wi-Fi" "$@" 3>&1 1>&2 2>&3; }
+[ "$(id -u)" = 0 ] || { echo "chamesle-wifi: needs root" >&2; exit 1; }
+i=$(ifconfig -l | tr ' ' '\n' | grep '^wlan' | head -1)
+[ -n "$i" ] || { d --msgbox "This machine has no Wi-Fi card that Chamesle knows." 0 0; exit 1; }
+while :; do
+	d --infobox "Looking for networks..." 3 40
+	ifconfig "$i" scan >/dev/null 2>&1
+	t=$(mktemp)
+	# the names are in the first 32 columns, the signal is S:N after the channel and the rate
+	ifconfig -v "$i" list scan 2>/dev/null | awk 'NR > 1 {
+		n = substr($0, 1, 32); sub(/ +$/, "", n); if (n == "" || n ~ /^0x0/) next
+		rest = substr($0, 33); split(rest, f, " "); split(f[4], s, ":")
+		q = 2 * (s[1] + 100); if (q > 100) q = 100; if (q < 0) q = 0
+		if (!(n in b) || q > b[n]) { b[n] = q; k[n] = rest ~ /RSN|WPA/ ? "password" : "open" } }
+		END { for (n in b) printf "%d\t%s\t%s\n", b[n], n, k[n] }' | sort -rn | head -20 >$t
+	set --
+	while IFS='	' read -r q n k; do set -- "$@" "$n" "$q%  $k"; done <$t
+	rm -f $t
+	set -- "$@" "Look again" "" "Hidden network" ""
+	ssid=$(d --menu "Choose a network" 0 0 12 "$@") || exit 1
+	case $ssid in "Look again") continue;; "Hidden network") ssid=$(d --inputbox "Its name" 0 0) || continue;; esac
+	psk=$(d --insecure --passwordbox "The password of $ssid (empty if it has none)" 0 0) || continue
+	[ -z "$psk" ] || [ ${#psk} -ge 8 ] || { d --msgbox "A Wi-Fi password has at least 8 characters." 0 0; continue; }
+	break
+done
+esc() { printf %s "$1" | sed 's/[\\"]/\\&/g'; }
+umask 077
+[ -f $conf ] || printf 'ctrl_interface=/var/run/wpa_supplicant\nupdate_config=1\n' >$conf
+# the network again if it was there: the old block goes
+awk -v s="ssid=\"$(esc "$ssid" | sed 's/\\/\\\\/g')\"" '/^network=\{/ { b = ""; in_ = 1 } in_ { b = b $0 "\n"; if (index($0, s)) drop = 1
+	if ($0 ~ /^\}/) { if (!drop) printf "%s", b; in_ = drop = 0 } next } { print }' $conf >$conf.new && cat $conf.new >$conf
+rm -f $conf.new
+{
+	printf 'network={\n\tssid="%s"\n\tscan_ssid=1\n' "$(esc "$ssid")"
+	if [ -n "$psk" ]; then printf '\tpsk="%s"\n\tkey_mgmt=WPA-PSK WPA-PSK-SHA256 SAE\n\tieee80211w=1\n' "$(esc "$psk")"
+	else printf '\tkey_mgmt=NONE\n'; fi
+	printf '}\n'
+} >>$conf
+wpa_cli -i "$i" reconfigure >/dev/null 2>&1
+d --infobox "Joining $ssid..." 3 50
+n=0
+while [ $n -lt 25 ]; do
+	ifconfig "$i" | grep -q 'status: associated' && ifconfig "$i" | grep -q 'inet ' && { d --msgbox "Connected to $ssid." 0 0; exit 0; }
+	sleep 1; n=$((n + 1))
+done
+d --msgbox "$ssid did not answer. The password may be wrong, or it is too far away." 0 0
+exit 1

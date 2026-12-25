@@ -1,0 +1,133 @@
+#!/bin/sh
+# chamesle-install: puts Chamesle on a whole disk from the live stick: GPT, an ESP, FreeBSD's BIOS boot blocks for
+# machines without UEFI, swap and a UFS root, the live system copied without what is only the stick's, then the
+# keyboard, time zone, host name and user you chose. The Wi-Fi networks joined on the stick come along.
+PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
+umask 022
+log=/var/log/chamesle-install.log
+m=/mnt
+d() { bsddialog --backtitle "Chamesle installer" "$@" 3>&1 1>&2 2>&3; }
+out() { clear; echo "Nothing was changed."; exit 1; }
+fail() { umount $m/dev $m/boot/efi $m 2>/dev/null; d --title "It failed" --textbox $log 0 0; clear; echo "chamesle-install: it failed, the log is $log"; exit 1; }
+[ "$(id -u)" = 0 ] || { echo "chamesle-install: needs root (doas chamesle-install)" >&2; exit 1; }
+
+d --title "Welcome" --yes-label "Continue" --no-label "Leave" --yesno \
+	"This installs Chamesle $(cat /etc/chamesle-version 2>/dev/null) on this computer.\n\nIt takes a whole disk, and EVERYTHING on that disk is erased. Another system on the same disk is not kept.\n\nNothing is touched until you say so at the end." 0 0 || out
+
+km=$(d --title "Keyboard" --default-item us --menu "" 0 0 12 us "English, US" uk "English, UK" fr "French" de "German" es "Spanish" \
+	it "Italian" pt "Portuguese" br "Portuguese, Brazil" be "Belgian" ch-fr "Swiss French" ch-de "Swiss German" pl "Polish" \
+	se "Swedish" no "Norwegian" dk "Danish" fi "Finnish" ru "Russian" tr "Turkish" us-dvorak "Dvorak" ara "Arabic") || out
+# the console's name for it, X's layout and variant
+xv=
+case $km in
+uk) vt=uk xl=gb;; br) vt=br xl=br;; ch-fr) vt=ch-fr xl=ch xv=fr;; ch-de) vt=ch xl=ch xv=de;; us-dvorak) vt=us.dvorak xl=us xv=dvorak;;
+ara) vt=us xl=us,ara;; ru) vt=ru xl=us,ru;; dk|no|se|fi|pl|tr|us|fr|de|es|it|pt|be) vt=$km xl=$km;;
+esac
+
+# the disks, without the one we run from
+root=$(mount -p | awk '$2 == "/" { print $1 }')
+live=$(glabel status -s 2>/dev/null | awk -v r="${root#/dev/}" '$1 == r { print $3 }')
+live=$(echo "${live:-${root#/dev/}}" | sed 's/[ps][0-9]*[a-h]*$//')
+set --
+for k in $(sysctl -n kern.disks); do
+	case $k in "$live"|cd*|md*) continue;; esac
+	s=$(gpart show -p "$k" >/dev/null 2>&1; geom disk list "$k" 2>/dev/null | awk '/Mediasize/ { sub(/.*\(/, ""); sub(/\).*/, ""); print }')
+	n=$(geom disk list "$k" 2>/dev/null | awk -F': ' '/descr/ { print $2 }')
+	set -- "$@" "$k" "$s  $n"
+done
+[ $# -gt 0 ] || { d --msgbox "There is no disk to install on." 0 0; out; }
+disk=$(d --title "Disk" --menu "Everything on it will be erased." 0 0 10 "$@") || out
+bytes=$(diskinfo "$disk" | awk '{ print $3 }')
+[ "$bytes" -ge 12000000000 ] || { d --msgbox "$disk is too small: Chamesle needs 12 GB." 0 0; out; }
+
+zone=
+while [ -z "$zone" ]; do
+	set --; for a in Africa America Antarctica Asia Atlantic Australia Europe Indian Pacific UTC; do set -- "$@" $a ""; done
+	area=$(d --title "Time zone" --menu "Where are you?" 0 0 12 "$@") || out
+	[ $area = UTC ] && { zone=UTC; break; }
+	set --; for z in $(cd /usr/share/zoneinfo && find $area -type f | sort); do set -- "$@" "${z#*/}" ""; done
+	z=$(d --title "Time zone" --menu "$area" 0 0 15 "$@") && zone=$area/$z
+done
+
+while :; do
+	name=$(d --title "You" --inputbox "Your name" 0 0) || out
+	user=$(d --title "You" --inputbox "Your user name: small letters and digits" 0 0 "$(echo "$name" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9 ' | cut -d' ' -f1)") || out
+	case $user in ''|[!a-z]*|*[!a-z0-9_-]*) d --msgbox "'$user' cannot be a user name." 0 0; continue;; esac
+	pw usershow "$user" >/dev/null 2>&1 && [ "$user" != live ] && { d --msgbox "The system uses the name $user itself." 0 0; continue; }
+	[ "$user" = live ] && { d --msgbox "The stick's own user is called live, choose another name." 0 0; continue; }
+	[ ${#user} -le 16 ] && break
+done
+while :; do
+	a=$(d --title "You" --insecure --passwordbox "A password for $user" 0 0) || out
+	b=$(d --title "You" --insecure --passwordbox "The same again" 0 0) || out
+	[ -n "$a" ] && [ "$a" = "$b" ] && break
+	d --msgbox "They are not the same, or empty." 0 0
+done
+host=$(d --title "This computer" --inputbox "Its name on the network" 0 0 chamesle) || out
+host=$(echo "$host" | tr -cd 'a-zA-Z0-9-'); host=${host:-chamesle}
+
+ram=$(($(sysctl -n hw.physmem) / 1073741824 + 1)); swap=$((ram > 8 ? 8 : ram)); [ $((bytes / 1073741824)) -lt 40 ] && swap=2
+d --title "Install?" --yes-label "Erase $disk and install" --no-label "Leave" --default-no --yesno \
+	"Disk:       $disk, ERASED\nUser:       $user\nComputer:   $host\nTime zone:  $zone\nKeyboard:   $km" 0 0 || out
+
+say() { echo "==> $1" >>$log; d --infobox "$1" 3 60; }
+run() { echo "+ $*" >>$log; "$@" >>$log 2>&1 || fail; }
+: >$log
+say "Making the partitions"
+for p in $(swapctl -l 2>/dev/null | awk -v d="/dev/$disk" 'index($1, d) == 1 { print $1 }'); do swapoff "$p"; done
+gpart destroy -F "$disk" >>$log 2>&1
+run gpart create -s gpt "$disk"
+run gpart add -t freebsd-boot -a 4k -s 512k "$disk"
+run gpart add -t efi -a 1m -s 260m "$disk"
+run gpart add -t freebsd-swap -a 1m -s ${swap}g "$disk"
+run gpart add -t freebsd-ufs -a 1m "$disk"
+run gpart bootcode -b /boot/pmbr -p /boot/gptboot -i 1 "$disk"
+p=${disk}p
+n=0; while [ ! -e /dev/${p}4 ] && [ $n -lt 10 ]; do sleep 1; n=$((n + 1)); done
+id=$(uuidgen | cut -c1-8)
+run newfs_msdos -F 32 -c 1 -L CHAMESLE /dev/${p}2
+run newfs -U -j -L "ch$id" /dev/${p}4
+run mount -o noatime /dev/${p}4 $m
+
+say "Copying Chamesle, this takes a few minutes"
+tar -C / --one-file-system -cf - --exclude ./mnt --exclude ./tmp --exclude ./var/tmp --exclude ./var/run --exclude ./home/live \
+	--exclude ./var/cache/mag/pkg --exclude ./boot/efi --exclude ./var/log/chamesle-install.log . 2>>$log | tar -C $m -xpf - >>$log 2>&1 || fail
+mkdir -p $m/mnt $m/var/run $m/boot/efi $m/home $m/dev $m/proc $m/sys $m/run; mkdir -p -m 1777 $m/tmp $m/var/tmp
+run mount -t msdosfs /dev/${p}2 $m/boot/efi
+run mkdir -p $m/boot/efi/EFI/BOOT $m/boot/efi/EFI/chamesle
+run cp /boot/loader.efi $m/boot/efi/EFI/BOOT/BOOTX64.EFI
+run cp /boot/loader.efi $m/boot/efi/EFI/chamesle/loader.efi
+
+say "Setting it up"
+cat >$m/etc/fstab <<F
+# device		mount		type	options		dump	pass
+/dev/ufs/ch$id	/		ufs	rw,noatime	1	1
+/dev/${p}3	none		swap	sw		0	0
+F
+sed -i '/^vfs.root.mountfrom=/d; /^chamesle.live=/d' $m/boot/loader.conf
+echo "vfs.root.mountfrom=\"ufs:/dev/ufs/ch$id\"" >>$m/boot/loader.conf
+echo "$host" >$m/etc/hostname
+printf '127.0.0.1\tlocalhost %s\n::1\t\tlocalhost %s\n' "$host" "$host" >$m/etc/hosts
+rm -f $m/etc/hostid $m/etc/ssh/ssh_host_* $m/var/lib/dbus/machine-id
+cp /usr/share/zoneinfo/$zone $m/etc/localtime; echo "$zone" >$m/var/db/zoneinfo
+echo "$vt" >$m/etc/keymap
+{
+	printf 'Section "InputClass"\n\tIdentifier "keyboard"\n\tMatchIsKeyboard "on"\n\tOption "XkbLayout" "%s"\n' "$xl"
+	[ -n "$xv" ] && printf '\tOption "XkbVariant" "%s"\n' "$xv"
+	case $xl in *,*) printf '\tOption "XkbOptions" "grp:alt_shift_toggle"\n';; esac
+	printf 'EndSection\n'
+} >$m/usr/local/etc/X11/xorg.conf.d/00-keyboard.conf
+# the stick's user, its login without a password and its icon stay behind
+pw -R $m userdel live >>$log 2>&1
+rm -f $m/usr/local/etc/lightdm/lightdm.conf.d/50-live.conf $m/usr/local/share/applications/chamesle-install.desktop $m/etc/doas.conf
+printf 'permit persist :wheel\npermit nopass :wheel as root cmd chamesle-wifi\n' >$m/etc/doas.conf; chmod 600 $m/etc/doas.conf
+echo "$a" | pw -R $m useradd "$user" -c "$name" -m -k /etc/skel -s /usr/local/bin/oksh -G wheel,operator,video -h 0 >>$log 2>&1 || fail
+sync
+if [ "$(sysctl -n machdep.bootmethod)" = UEFI ]; then
+	efibootmgr -c -a -L Chamesle -l $m/boot/efi/EFI/chamesle/loader.efi >>$log 2>&1 ||
+		echo "no UEFI entry of its own: the firmware finds EFI/BOOT/BOOTX64.EFI" >>$log
+fi
+cp $log $m/var/log/
+umount $m/boot/efi && umount $m || fail
+d --title "Done" --yes-label "Restart" --no-label "Stay here" --yesno "Chamesle is installed.\n\nTake the stick out when the screen goes black." 0 0 && svc reboot
+clear

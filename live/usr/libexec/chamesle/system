@@ -1,0 +1,30 @@
+#!/bin/sh
+# run once at boot, before every other service
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+[ -s /etc/hostname ] && hostname "$(cat /etc/hostname)"
+ifconfig lo0 127.0.0.1/8 up
+[ -f /etc/fstab ] && { mount -a 2>/dev/null; swapon -a 2>/dev/null; }
+# the first boot of a system: an identity of its own
+[ -s /etc/hostid ] || kenv -q smbios.system.uuid > /etc/hostid || uuidgen > /etc/hostid
+sysctl kern.hostuuid="$(cat /etc/hostid)" >/dev/null
+for m in linux_common linux linux64 fusefs snd_driver ntsync cuse acpi_video acpi_ibm acpi_wmi hmt hconf ig4 iichid coretemp amdtemp bsdpers; do
+	kldload -nq $m 2>/dev/null
+done
+# users in video and operator get the screen, sound and sticks
+devfs rule -s 10 delset 2>/dev/null
+devfs rule -s 10 add path 'drm/*' mode 0660 group video
+devfs rule -s 10 add path 'dri/*' mode 0660 group video
+devfs rule -s 10 add path 'da*' mode 0660 group operator
+devfs rule -s 10 add path 'cd*' mode 0660 group operator
+devfs rule -s 10 add path 'video*' mode 0660 group video
+devfs rule -s 10 add path 'input/*' mode 0660 group video
+devfs rule -s 10 add path 'ntsync' mode 0666
+devfs -m /dev ruleset 10
+devfs -m /dev rule applyset
+[ -f /etc/sysctl.conf ] && sed 's/#.*//' /etc/sysctl.conf | while read -r l; do [ -n "$l" ] && sysctl "$l" >/dev/null; done
+km=$(cat /etc/keymap 2>/dev/null)
+[ -n "$km" ] && kbdcontrol -l "$km" </dev/ttyv0
+mkdir -p /var/run/dbus /var/lib/dbus /var/db/ntp /var/run/user
+/usr/local/bin/dbus-uuidgen --ensure
+rm -f /tmp/.X*-lock
+exit 0

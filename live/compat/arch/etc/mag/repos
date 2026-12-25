@@ -1,0 +1,4 @@
+pacman https://geo.mirror.pkgbuild.com/core/os
+pacman https://geo.mirror.pkgbuild.com/extra/os
+pacman https://geo.mirror.pkgbuild.com/multilib/os
+aur https://aur.archlinux.org

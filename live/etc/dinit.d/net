@@ -1,0 +1,6 @@
+# cables and Wi-Fi, by DHCP
+type = scripted
+command = /usr/libexec/chamesle/net start
+stop-command = /usr/libexec/chamesle/net stop
+after = system
+start-timeout = 60

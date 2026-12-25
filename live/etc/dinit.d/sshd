@@ -1,0 +1,6 @@
+# logins over the network; off until you chamber it
+type = process
+command = /usr/sbin/sshd -D
+after = net
+restart = true
+restart-delay = 2

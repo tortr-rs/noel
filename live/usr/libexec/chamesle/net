@@ -1,0 +1,27 @@
+#!/bin/sh
+# net start|stop: a wlan for every Wi-Fi card, wpa_supplicant on it, dhclient on everything that has a link
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+conf=/etc/wpa_supplicant.conf
+start() {
+	[ -f $conf ] || { umask 077; printf 'ctrl_interface=/var/run/wpa_supplicant\nupdate_config=1\n' >$conf; umask 022; }
+	n=0
+	for p in $(sysctl -n net.wlan.devices 2>/dev/null); do
+		ifconfig wlan$n >/dev/null 2>&1 || ifconfig wlan$n create wlandev "$p" || continue
+		ifconfig wlan$n up
+		wpa_supplicant -s -B -i wlan$n -c $conf -D bsd -P /var/run/wpa_supplicant.wlan$n.pid
+		dhclient -b wlan$n
+		n=$((n + 1))
+	done
+	for i in $(ifconfig -l ether); do
+		case $i in wlan*|bridge*|tap*|vm-*) continue;; esac
+		ifconfig "$i" up
+		dhclient -b "$i"
+	done
+}
+stop() {
+	for f in /var/run/dhclient/dhclient.*.pid /var/run/dhclient.*.pid /var/run/wpa_supplicant.*.pid; do
+		[ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null
+	done
+}
+case $1 in start|stop) $1;; esac
+exit 0

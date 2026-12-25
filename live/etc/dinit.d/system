@@ -1,0 +1,4 @@
+# what the kernel leaves to do: names, loopback, modules, sysctls, the clock
+type = scripted
+command = /usr/libexec/chamesle/system
+start-timeout = 60

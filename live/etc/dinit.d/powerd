@@ -1,0 +1,6 @@
+# the processor's speed
+type = process
+command = /usr/sbin/powerd -f
+after = system
+restart = true
+restart-delay = 2

@@ -1,0 +1,6 @@
+# devices that come and go
+type = process
+command = /sbin/devd -d -q
+after = system
+restart = true
+restart-delay = 2

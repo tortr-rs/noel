@@ -1,0 +1,8 @@
+# the login screen
+type = process
+command = /usr/local/sbin/lightdm
+after = gpu
+restart = true
+restart-delay = 2
+depends-on = dbus
+depends-on = gpu

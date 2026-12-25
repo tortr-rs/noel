@@ -1,0 +1,8 @@
+xorg-minimal xf86-input-libinput dbus      # the screen
+xfce xfce4-goodies                         # the desktop
+lightdm lightdm-gtk-greeter                # logging in
+firefox
+noto-basic dejavu
+oksh fastfetch                             # the shell
+xfce4-pulseaudio-plugin pavucontrol        # sound
+wifi-firmware-kmod
