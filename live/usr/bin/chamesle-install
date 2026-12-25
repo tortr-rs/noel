@@ -45,7 +45,7 @@ bytes=$(diskinfo "$disk" | awk '{ print $3 }')
 fs=ufs pool=
 if [ -f /boot/mag-boot.efi ]; then
 	set -- ufs "simple and light, good on any machine" zfs "snapshots, checksums, compression; 2 GB of memory or more"
-	[ -x /usr/local/sbin/mke2fs ] && set -- "$@" ext4 "Linux reads and writes it too"
+	[ -x /usr/local/sbin/mke2fs ] && set -- "$@" ext4 "Linux writes it too; no journal, slower to start"
 	fs=$(d --title "File system" --default-item ufs --menu "What the disk is to have" 0 0 4 "$@") || out
 fi
 
