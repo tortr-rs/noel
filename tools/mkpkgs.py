@@ -7,13 +7,17 @@
     mkpkgs.py register ROOT REPO     ROOT's package database says it has what REPO has
 
 REPO is what https://chamesle.org/repo/noel serves. A package keeps its version while its files are the same.
+One over 50 MB goes to REPO/assets instead, and the index points at the release it is an asset of (ASSETS in the
+environment is another place). What is in a package follows from the root: the rules are in owner(), and a file nobody
+claims is chamesle-tools'.
 """
 import base64, fnmatch, hashlib, io, lzma, os, re, shutil, stat, subprocess, sys, tarfile, tempfile, time, zlib
 from concurrent.futures import ProcessPoolExecutor
 
 ARCH = 'amd64'
 URL = 'https://chamesle.org/repo/noel'
-LIMIT = 100 * 1000 * 1000       # GitHub's for a file in git
+LIMIT = 50 * 1000 * 1000        # in git GitHub grumbles from here and refuses twice that
+ASSETS = os.environ.get('ASSETS', 'https://github.com/tortr-rs/noel/releases/download/repo')
 DESC = {
     'noel': 'the kernel, its modules and graphics drivers',
     'noel-wine': "Noel's Wine, for Windows programs",
@@ -188,7 +192,6 @@ def pack(root, out, key, name, ver, paths, dig):
     with open(f + '.part', 'wb') as h, open(data.name, 'rb') as d:
         h.write(sign(key, ctl)); h.write(ctl); shutil.copyfileobj(d, h, 1 << 20)
     n = os.path.getsize(f + '.part')
-    if n >= LIMIT: os.unlink(f + '.part'); fail(f'{name} is {n} bytes, GitHub takes less than {LIMIT}')
     os.rename(f + '.part', f)
     e = dict(C='Q2' + base64.b64encode(hashlib.sha256(ctl).digest()).decode(), P=name, V=ver, A=ARCH, S=n, I=size, T=DESC[name], U='https://chamesle.org', c=dig)
     if name in DEPS: e['D'] = ' '.join(DEPS[name])
@@ -239,30 +242,38 @@ def prepare(root, key):
 
 
 def do_pack(root, repo, key):
-    out = f'{repo}/{ARCH}'
-    os.makedirs(out, exist_ok=True)
+    out, big = f'{repo}/{ARCH}', f'{repo}/assets'
+    os.makedirs(out, exist_ok=True); os.makedirs(big, exist_ok=True)
     for x in os.listdir(out):       # of a run that was cut short
         if x.startswith('.data') or x.endswith('.part'): os.unlink(f'{out}/{x}')
-    own, have, new = files(root), index(repo), {}
-    who = os.stat(repo)
+    own, have, new, jobs = files(root), index(repo), {}, {}
+    apk = lambda e: f'{e["P"]}-{e["V"]}.apk'
     with ProcessPoolExecutor(4) as ex:
-        jobs = {}
         for n, paths in own.items():
             dig, o = digest(root, n, paths), have.get(n)
-            if o and o.get('c') == dig and os.path.exists(f'{out}/{n}-{o["V"]}.apk'): new[n] = dict(o, T=DESC[n])
+            if o and o.get('c') == dig and any(os.path.exists(f'{d}/{apk(o)}') for d in (out, big)): new[n] = dict(o, T=DESC[n])
             else: jobs[n] = ex.submit(pack, root, out, key, n, version(root, o and o['V']), paths, dig)
         for n, j in jobs.items(): new[n] = j.result()
-    for n in DESC: print(f'{n:15} {new[n]["V"]:18} {int(new[n]["S"]) / 1e6:6.1f} MB {len(own[n]):5} files', '' if n in jobs else ' as it was')
+    keep = {out: {'APKINDEX.tar.gz'}, big: set()}
+    for n, e in new.items():
+        e.pop('F', None)
+        d = big if int(e['S']) >= LIMIT else out
+        if d == big: e['F'] = f'{ASSETS}/{apk(e)}'
+        a = f'{big if d == out else out}/{apk(e)}'
+        if os.path.exists(a): os.rename(a, f'{d}/{apk(e)}')
+        keep[d].add(apk(e))
+    for n in DESC: print(f'{n:15} {new[n]["V"]:18} {int(new[n]["S"]) / 1e6:6.1f} MB {len(own[n]):5} files', 'asset ' * ('F' in new[n]) + 'as it was' * (n not in jobs))
     text = '\n'.join(''.join(f'{k}:{v}\n' for k, v in new[n].items()) for n in DESC) + '\n'
     ix = segment([('DESCRIPTION', time.strftime('chamesle noel %Y%m%d').encode(), 0o644), ('APKINDEX', text.encode(), 0o644)])
     f = f'{out}/APKINDEX.tar.gz'
     with open(f + '.part', 'wb') as h: h.write(sign(key, ix) + ix)
     os.rename(f + '.part', f)
-    keep = {f'{n}-{new[n]["V"]}.apk' for n in DESC} | {'APKINDEX.tar.gz'}
-    for x in os.listdir(out):
-        if x not in keep: os.unlink(f'{out}/{x}')
-        elif not os.geteuid(): os.chown(f'{out}/{x}', who.st_uid, who.st_gid)
-    if not os.geteuid(): os.chown(out, who.st_uid, who.st_gid)
+    who = os.stat(repo)
+    for d in (out, big):
+        for x in os.listdir(d):
+            if x not in keep[d]: os.unlink(f'{d}/{x}')
+            elif not os.geteuid(): os.chown(f'{d}/{x}', who.st_uid, who.st_gid)
+        if not os.geteuid(): os.chown(d, who.st_uid, who.st_gid)
 
 
 def register(root, repo):
