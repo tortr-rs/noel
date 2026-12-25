@@ -43,6 +43,7 @@
 #include <sys/dirent.h>
 #include <sys/kernel.h>
 #include <sys/capsicum.h>
+#include <sys/chamesle.h>
 #include <sys/fcntl.h>
 #include <sys/jail.h>
 #include <sys/lock.h>
@@ -926,6 +927,9 @@ restart:
 			 * /compat/linux, including the ELF interpreter symlink,
 			 * incorrectly escape to the native root (PR 289739).
 			 */
+			if (pwd->pwd_adir != pwd->pwd_rdir &&
+			    chamesle_path_real(cnp->cn_pnbuf))
+				cnp->cn_flags |= ISRESTARTED;
 			if ((cnp->cn_flags & ISRESTARTED) != 0)
 				ndp->ni_rootdir = pwd->pwd_rdir;
 			else if (pwd->pwd_adir != pwd->pwd_rdir) {

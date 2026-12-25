@@ -234,8 +234,9 @@ linux_common_execve(struct thread *td, struct image_args *eargs)
 	 */
 	if (SV_CURPROC_ABI() != SV_ABI_LINUX) {
 
-		/* Clear ABI root directory if set. */
-		linux_pwd_onexec_native(td);
+		/* Clear ABI root directory if set; the BSDs' set theirs. */
+		if (SV_CURPROC_ABI() == SV_ABI_FREEBSD)
+			linux_pwd_onexec_native(td);
 
 		PROC_LOCK(p);
 		em = em_find(td);
@@ -294,11 +295,10 @@ linux_on_exec(struct proc *p, struct image_params *imgp)
 				continue;
 			linux_proc_init(td, othertd, true);
 		}
-
-		/* Set ABI root directory. */
-		if ((error = linux_pwd_onexec(td)) != 0)
-			return (error);
 	}
+	/* its family's root, which may not be the old program's */
+	if ((error = linux_pwd_onexec(td, imgp->family)) != 0)
+		return (error);
 #if defined(__amd64__)
 	/*
 	 * An IA32 executable which has executable stack will have the

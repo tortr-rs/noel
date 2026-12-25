@@ -36,6 +36,7 @@
 #include <sys/acct.h>
 #include <sys/asan.h>
 #include <sys/capsicum.h>
+#include <sys/chamesle.h>
 #include <sys/compressor.h>
 #include <sys/dirent.h>
 #include <sys/eventhandler.h>
@@ -551,11 +552,28 @@ interpret:
 		 * Translate the file name. namei() returns a vnode
 		 * pointer in ni_vp among other things.
 		 */
-		NDINIT(&nd, LOOKUP, ISOPEN | LOCKLEAF | LOCKSHARED | FOLLOW |
-		    AUDITVNODE1 | WANTPARENT, UIO_SYSSPACE,
-		    args->fname);
+		error = ENOENT;
+		if (imgp->interpreted && imgp->family[0] != '\0' &&
+		    args->fname[0] == '/' &&
+		    !chamesle_path_real(args->fname)) {
+			/* a family's script: its own interpreter first */
+			char *fp = malloc(MAXPATHLEN, M_TEMP, M_WAITOK);
 
-		error = namei(&nd);
+			if (snprintf(fp, MAXPATHLEN, "%s%s", imgp->family,
+			    args->fname) < MAXPATHLEN) {
+				NDINIT(&nd, LOOKUP, ISOPEN | LOCKLEAF |
+				    LOCKSHARED | FOLLOW | AUDITVNODE1 |
+				    WANTPARENT, UIO_SYSSPACE, fp);
+				error = namei(&nd);
+			}
+			free(fp, M_TEMP);
+		}
+		if (error != 0) {
+			NDINIT(&nd, LOOKUP, ISOPEN | LOCKLEAF | LOCKSHARED |
+			    FOLLOW | AUDITVNODE1 | WANTPARENT, UIO_SYSSPACE,
+			    args->fname);
+			error = namei(&nd);
+		}
 		if (error)
 			goto exec_fail;
 
@@ -602,6 +620,14 @@ interpret:
 			vn_lock(imgp->vp, LK_SHARED | LK_RETRY);
 		}
 
+		imgp->family[0] = '\0';
+		if (newtextdvp != NULL) {
+			VOP_UNLOCK(imgp->vp);
+			chamesle_family(newtextdvp, imgp->family,
+			    sizeof(imgp->family));
+			vn_lock(imgp->vp, LK_SHARED | LK_RETRY);
+		}
+
 		/*
 		 * Do the best to calculate the full path to the image file.
 		 */
@@ -625,6 +651,8 @@ interpret:
 		if (vn_fullpath(newtextvp, &imgp->execpath,
 		    &imgp->freepath) != 0)
 			imgp->execpath = args->fname;
+		chamesle_family(newtextvp, imgp->family,
+		    sizeof(imgp->family));
 		vn_lock(newtextvp, LK_SHARED | LK_RETRY);
 		AUDIT_ARG_VNODE1(newtextvp);
 		imgp->vp = newtextvp;
@@ -647,6 +675,8 @@ interpret:
 		if (vn_fullpath(newtextvp, &imgp->execpath,
 		    &imgp->freepath) != 0)
 			imgp->execpath = args->fname;
+		chamesle_family(newtextvp, imgp->family,
+		    sizeof(imgp->family));
 		vn_lock(newtextvp, LK_SHARED | LK_RETRY);
 		AUDIT_ARG_VNODE1(newtextvp);
 		imgp->vp = newtextvp;

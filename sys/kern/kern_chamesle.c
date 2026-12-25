@@ -241,6 +241,51 @@ chamesle_origin_stamp(struct vnode *vp, struct thread *td)
 	sbuf_delete(&sb);
 }
 
+/* the /compat/NAME a directory is in, whose libraries its programs want */
+void
+chamesle_family(struct vnode *dvp, char *buf, size_t len)
+{
+	char *path, *freepath, *e;
+
+	buf[0] = '\0';
+	if (vn_fullpath(dvp, &path, &freepath) != 0)
+		return;
+	if (strncmp(path, "/compat/", 8) == 0 && path[8] != '\0' &&
+	    path[8] != '/') {
+		if ((e = strchr(path + 8, '/')) != NULL)
+			*e = '\0';
+		if (strlcpy(buf, path, len) >= len)
+			buf[0] = '\0';
+	}
+	free(freepath, M_TEMP);
+}
+
+/* what is the same for the programs of every family: not looked for in its root */
+bool
+chamesle_path_real(const char *p)
+{
+	static const char *const real[] = {
+		"compat", "dev", "home", "media", "mnt", "root", "tmp",
+	};
+	size_t n;
+	int i;
+
+	while (*p == '/')
+		p++;
+	if (*p == '\0')
+		return (true);
+	if (strncmp(p, "etc/", 4) == 0)
+		return (strcmp(p + 4, "resolv.conf") == 0 ||
+		    strcmp(p + 4, "hosts") == 0 ||
+		    strcmp(p + 4, "localtime") == 0);
+	for (n = 0; p[n] != '\0' && p[n] != '/'; n++)
+		;
+	for (i = 0; i < nitems(real); i++)
+		if (strlen(real[i]) == n && strncmp(p, real[i], n) == 0)
+			return (true);
+	return (false);
+}
+
 static const char *
 origin_type(short type)
 {

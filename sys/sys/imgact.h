@@ -96,6 +96,7 @@ struct image_params {
 #define IMGP_ASLR_SHARED_PAGE	0x1
 	uint32_t imgp_flags;
 	struct vnode *interpreter_vp;	/* vnode of the interpreter */
+	char family[64];		/* /compat/NAME if it is in there */
 };
 
 #ifdef _KERNEL

@@ -17,6 +17,8 @@ extern int chamesle_faraday;
 extern int chamesle_origin_enabled;
 
 void	chamesle_origin_stamp(struct vnode *, struct thread *);
+void	chamesle_family(struct vnode *, char *, size_t);
+bool	chamesle_path_real(const char *);
 #endif
 
 #endif

@@ -10,6 +10,10 @@ sysctl kern.hostuuid="$(cat /etc/hostid)" >/dev/null
 for m in linux_common linux linux64 fusefs snd_driver ntsync cuse acpi_video acpi_ibm acpi_wmi hmt hconf ig4 iichid coretemp amdtemp bsdpers; do
 	kldload -nq $m 2>/dev/null
 done
+# where a Linux program from outside /compat finds its libraries
+for f in linux arch gentoo alpine; do
+	[ -d /compat/$f/usr/lib ] && { sysctl compat.linux.emul_path=/compat/$f >/dev/null; break; }
+done
 # users in video and operator get the screen, sound and sticks
 devfs rule -s 10 delset 2>/dev/null
 devfs rule -s 10 add path 'drm/*' mode 0660 group video

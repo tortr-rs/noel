@@ -79,7 +79,7 @@ SYSCTL_STRING(_compat_linux, OID_AUTO, emul_path, CTLFLAG_RWTUN,
  * directory.
  */
 int
-linux_pwd_onexec(struct thread *td)
+linux_pwd_onexec(struct thread *td, const char *family)
 {
 	struct nameidata nd;
 	int error;
@@ -90,7 +90,8 @@ linux_pwd_onexec(struct thread *td)
 	 */
 	pwd_altroot_clear(td);
 
-	NDINIT(&nd, LOOKUP, FOLLOW, UIO_SYSSPACE, linux_emul_path);
+	NDINIT(&nd, LOOKUP, FOLLOW, UIO_SYSSPACE,
+	    family[0] != '\0' ? family : linux_emul_path);
 	error = namei(&nd);
 	if (error != 0)
 		return (0);

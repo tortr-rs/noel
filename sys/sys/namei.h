@@ -312,6 +312,10 @@ int	vfs_relookup(struct vnode *dvp, struct vnode **vpp,
 	    struct componentname *cnp, bool refstart);
 
 #define namei_setup_rootdir(ndp, cnp, pwd) do {					\
+	/* the same for every family: no looking in its root */			\
+	if (__predict_false(pwd->pwd_adir != pwd->pwd_rdir) &&			\
+	    cnp->cn_pnbuf[0] == '/' && chamesle_path_real(cnp->cn_pnbuf))	\
+		cnp->cn_flags |= ISRESTARTED;					\
 	if (__predict_true((cnp->cn_flags & ISRESTARTED) == 0))			\
 		ndp->ni_rootdir = pwd->pwd_adir;				\
 	else									\
