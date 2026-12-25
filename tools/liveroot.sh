@@ -87,6 +87,10 @@ desktop() {
 system() {
 	v=$(cat $here/live/etc/chamesle-version)
 	k=$obj/NOEL-HOST
+	# our own programs again: they may be newer than the base this root was started with
+	for f in c/libc-chamesle.so:lib/libc-chamesle.so rifle/rifle:usr/bin/rifle mag/mag:usr/bin/mag mag/mag:sbin/init; do
+		install -m 755 $src/${f%%:*} $r/${f#*:}.new && mv -f $r/${f#*:}.new $r/${f#*:}
+	done
 	# the kernel, every module, its Wine, the graphics drivers built against it
 	rm -rf $r/boot/noel; mkdir -p $r/boot/noel/wine $r/boot/modules $r/boot/efi
 	cp -R $h/boot/lua $h/boot/defaults $h/boot/fonts $h/boot/firmware $r/boot/
