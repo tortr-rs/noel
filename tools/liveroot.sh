@@ -106,6 +106,8 @@ system() {
 	cp $h/boot/firmware/intel-ucode.bin $r/boot/firmware/ 2>/dev/null || :
 	cp $h/boot/device.hints $h/boot/loader $h/boot/loader.efi $h/boot/pmbr $h/boot/gptboot $h/boot/loader.help.bios $r/boot/ 2>/dev/null || :
 	for f in $h/boot/noel/*.ko; do cp $f $r/boot/noel/; done
+	# newer than the host's: built from sys/modules by hand
+	for f in $obj/modules/*.ko; do [ -e $f ] && cp $f $r/boot/noel/; done
 	install -m 444 $k/kernel $r/boot/noel/kernel
 	for f in dmabuf/dmabuf ttm/ttm drm/drm i915/i915kms amd/amdgpu/amdgpu radeon/radeonkms; do
 		install -m 555 $src/drm-kmod/$f.ko $r/boot/noel/
