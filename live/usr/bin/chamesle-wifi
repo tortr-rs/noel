@@ -4,7 +4,7 @@ PATH=/usr/bin:/bin:/usr/sbin:/sbin
 d() { bsddialog --backtitle "Chamesle" --title "Wi-Fi" "$@" 3>&1 1>&2 2>&3; }
 [ "$(id -u)" = 0 ] || { echo "chamesle-wifi: needs root" >&2; exit 1; }
 net status >/dev/null 2>&1 || { svc start net >/dev/null 2>&1; sleep 2; }
-i=$(net | awk '/^wlan/ { print $1; exit }')
+i=$(net status 2>/dev/null | awk '$2 == "wifi" { print $1; exit }')
 [ -n "$i" ] || { d --msgbox "This machine has no Wi-Fi card that Chamesle knows." 0 0; exit 1; }
 while :; do
 	d --infobox "Looking for networks..." 3 40
