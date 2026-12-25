@@ -1,0 +1,10 @@
+
+Welcome to Chamesle.
+
+  doas mag update            get the package lists
+  mag search WORD            look for something
+  doas mag install NAME      install it
+  svc status                 what runs
+
+There is no desktop until you install one: chamesle.org/desktop.html
+

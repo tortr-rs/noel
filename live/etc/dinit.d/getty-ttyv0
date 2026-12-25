@@ -1,0 +1,7 @@
+# a console login
+type = process
+command = /usr/libexec/getty Pc ttyv0
+after = system
+restart = true
+restart-delay = 1
+restart-limit-count = 0

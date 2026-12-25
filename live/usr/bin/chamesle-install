@@ -39,7 +39,7 @@ done
 [ $# -gt 0 ] || { d --msgbox "There is no disk to install on." 0 0; out; }
 disk=$(d --title "Disk" --menu "Everything on it will be erased." 0 0 10 "$@") || out
 bytes=$(diskinfo "$disk" | awk '{ print $3 }')
-[ "$bytes" -ge 12000000000 ] || { d --msgbox "$disk is too small: Chamesle needs 12 GB." 0 0; out; }
+[ "$bytes" -ge 6000000000 ] || { d --msgbox "$disk is too small: Chamesle needs 6 GB." 0 0; out; }
 
 zone=
 while [ -z "$zone" ]; do
@@ -54,8 +54,7 @@ while :; do
 	name=$(d --title "You" --inputbox "Your name" 0 0) || out
 	user=$(d --title "You" --inputbox "Your user name: small letters and digits" 0 0 "$(echo "$name" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9 ' | cut -d' ' -f1)") || out
 	case $user in ''|[!a-z]*|*[!a-z0-9_-]*) d --msgbox "'$user' cannot be a user name." 0 0; continue;; esac
-	pw usershow "$user" >/dev/null 2>&1 && [ "$user" != live ] && { d --msgbox "The system uses the name $user itself." 0 0; continue; }
-	[ "$user" = live ] && { d --msgbox "The stick's own user is called live, choose another name." 0 0; continue; }
+	pw usershow "$user" >/dev/null 2>&1 && { d --msgbox "The system uses the name $user itself." 0 0; continue; }
 	[ ${#user} -le 16 ] && break
 done
 while :; do
@@ -67,7 +66,7 @@ done
 host=$(d --title "This computer" --inputbox "Its name on the network" 0 0 chamesle) || out
 host=$(echo "$host" | tr -cd 'a-zA-Z0-9-'); host=${host:-chamesle}
 
-ram=$(($(sysctl -n hw.physmem) / 1073741824 + 1)); swap=$((ram > 8 ? 8 : ram)); [ $((bytes / 1073741824)) -lt 40 ] && swap=2
+ram=$(($(sysctl -n hw.physmem) / 1073741824 + 1)); swap=$((ram > 8 ? 8 : ram)); [ $((bytes / 1073741824)) -lt 40 ] && swap=1
 d --title "Install?" --yes-label "Erase $disk and install" --no-label "Leave" --default-no --yesno \
 	"Disk:       $disk, ERASED\nUser:       $user\nComputer:   $host\nTime zone:  $zone\nKeyboard:   $km" 0 0 || out
 
@@ -91,7 +90,7 @@ run newfs -U -j -L "ch$id" /dev/${p}4
 run mount -o noatime /dev/${p}4 $m
 
 say "Copying Chamesle, this takes a few minutes"
-tar -C / --one-file-system -cf - --exclude ./lost+found --exclude ./mnt --exclude ./tmp --exclude ./var/tmp --exclude ./var/run --exclude ./home/live \
+tar -C / --one-file-system -cf - --exclude ./lost+found --exclude ./mnt --exclude ./tmp --exclude ./var/tmp --exclude ./var/run \
 	--exclude ./var/cache/mag/pkg --exclude ./boot/efi --exclude ./var/log/chamesle-install.log . 2>>$log | tar -C $m -xpf - >>$log 2>&1 || fail
 mkdir -p $m/mnt $m/var/run $m/boot/efi $m/home $m/dev $m/proc $m/sys $m/run; mkdir -p -m 1777 $m/tmp $m/var/tmp
 run mount -t msdosfs /dev/${p}2 $m/boot/efi
@@ -112,16 +111,16 @@ printf '127.0.0.1\tlocalhost %s\n::1\t\tlocalhost %s\n' "$host" "$host" >$m/etc/
 rm -f $m/etc/hostid $m/etc/ssh/ssh_host_* $m/var/lib/dbus/machine-id $m/etc/machine-id
 ln -sfn /usr/share/zoneinfo/$zone $m/etc/localtime; echo "$zone" >$m/var/db/zoneinfo
 echo "$vt" >$m/etc/keymap
+mkdir -p $m/usr/local/etc/X11/xorg.conf.d       # for the day X is installed
 {
 	printf 'Section "InputClass"\n\tIdentifier "keyboard"\n\tMatchIsKeyboard "on"\n\tOption "XkbLayout" "%s"\n' "$xl"
 	[ -n "$xv" ] && printf '\tOption "XkbVariant" "%s"\n' "$xv"
 	case $xl in *,*) printf '\tOption "XkbOptions" "grp:alt_shift_toggle"\n';; esac
 	printf 'EndSection\n'
 } >$m/usr/local/etc/X11/xorg.conf.d/00-keyboard.conf
-# the stick's user, its login without a password and its icon stay behind
-pw -R $m userdel live >>$log 2>&1
-rm -f $m/usr/local/etc/lightdm/lightdm.conf.d/50-live.conf $m/usr/local/share/applications/chamesle-install.desktop $m/etc/doas.conf
-printf 'permit persist :wheel\npermit nopass :wheel as root cmd chamesle-wifi\n' >$m/etc/doas.conf; chmod 600 $m/etc/doas.conf
+# a login instead of the stick's root, and its own greeting
+mv -f $m/etc/dinit.d/getty-ttyv0.login $m/etc/dinit.d/getty-ttyv0
+mv -f $m/etc/motd.login $m/etc/motd
 echo "$a" | pw -R $m useradd "$user" -c "$name" -m -k /etc/skel -s /usr/local/bin/oksh -G wheel,operator,video -h 0 >>$log 2>&1 || fail
 sync
 if [ "$(sysctl -n machdep.bootmethod)" = UEFI ]; then

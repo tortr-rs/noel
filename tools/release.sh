@@ -12,7 +12,7 @@ if [ -d "$r" ]; then
 fi
 mkdir -p "$r/var/cache/mag"
 [ -d "$obj/live-cache" ] && mv "$obj/live-cache" "$r/var/cache/mag/pkg"
-for s in base desktop system image; do
+for s in base pkgs system image; do
 	echo "== $s $(date +%T)"
 	sh "$here/tools/liveroot.sh" $s
 done

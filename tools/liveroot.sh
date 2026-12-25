@@ -1,8 +1,8 @@
 #!/bin/sh
 # Chamesle's root for the live stick and the installer, made natively on FreeBSD or Noel, as root:
 #   tools/liveroot.sh base      our libc, rifle, mag (init too) and FreeBSD's hardware tools
-#   tools/liveroot.sh desktop   Xfce and what goes with it, by mag
-#   tools/liveroot.sh system    the kernel with its Wine and graphics drivers, live/ over it all, the stick's user
+#   tools/liveroot.sh pkgs      the few packages of tools/base.pkgs, by mag
+#   tools/liveroot.sh system    the kernel with its Wine and graphics drivers, live/ over it all
 #   tools/liveroot.sh image     the stick: chamesle-VERSION-amd64.img, for UEFI and BIOS
 # LIVE is the root, HOST where FreeBSD's binaries and libraries come from.
 set -e
@@ -63,12 +63,14 @@ base() {
 	for a in svc winchester; do ln -sf mag $r/usr/bin/$a; done
 	printf '#!/bin/sh\n# service NAME COMMAND, for packages'"'"' scripts: our linker needs no ldconfig, the rest is winchester'"'"'s\ncase $1 in ldconfig) exit 0;; esac\nexec svc "$2" "$1"\n' >$r/usr/sbin/service
 	chmod 755 $r/usr/sbin/service
-	for f in master.passwd group login.conf shells ttys gettytab protocols services netconfig pam.d devd.conf defaults/devfs.rules \
-	    dhclient.conf ssl termcap.small; do
-		[ -e $h/usr/share/certs/none ] || :
-		if [ -e $here/live/etc/$f ]; then s=$here/live/etc/$f; else s=$h/etc/$f; fi
-		[ -e $s ] && mkdir -p $r/etc/$(dirname $f) && cp -RpL $s $r/etc/$(dirname $f)/
-	done
+	# settings from FreeBSD's source tree: never from the machine that builds, whose own could be somebody's
+	f=${FREEBSD_SRC:-$src/freebsd-src}
+	cp $f/usr.bin/login/login.conf $f/libexec/getty/gettytab $f/etc/shells $f/sbin/init/ttys $f/lib/libc/net/protocols \
+		$f/usr.sbin/services_mkdb/services $f/lib/libc/rpc/netconfig $f/sbin/devd/devd.conf $f/sbin/dhclient/dhclient.conf $r/etc/
+	mkdir -p $r/etc/defaults $r/etc/pam.d $r/etc/ssl
+	cp $f/sbin/devfs/devfs.rules $r/etc/defaults/
+	for p in $f/lib/libpam/pam.d/*; do case ${p##*/} in Makefile*|convert.pl|README*) ;; *) cp $p $r/etc/pam.d/;; esac; done
+	cp $f/crypto/openssl/apps/openssl.cnf $r/etc/ssl/ 2>/dev/null || :
 	for d in misc zoneinfo vt syscons certs; do [ -d $h/usr/share/$d ] && cp -Rp $h/usr/share/$d $r/usr/share/; done
 	# the accounts of a new system, not of the machine that builds it: FreeBSD's own from its source tree
 	for f in master.passwd group; do cp ${FREEBSD_SRC:-$src/freebsd-src}/etc/$f $r/etc/$f; done
@@ -77,11 +79,11 @@ base() {
 	printf 'freebsd https://pkg.freebsd.org/FreeBSD:15:amd64/quarterly\n' >$r/etc/mag/repos
 }
 
-desktop() {
+pkgs() {
 	mount -t devfs devfs $r/dev 2>/dev/null || :
 	trap 'umount $r/dev' EXIT
 	env MAG_ROOT=$r $src/mag/mag update
-	env MAG_ROOT=$r $src/mag/mag -y install $(sed 's/#.*//' $here/tools/desktop.pkgs)
+	env MAG_ROOT=$r $src/mag/mag -y install $(sed 's/#.*//' $here/tools/base.pkgs)
 }
 
 system() {
@@ -93,7 +95,10 @@ system() {
 	done
 	# the kernel, every module, its Wine, the graphics drivers built against it
 	rm -rf $r/boot/noel; mkdir -p $r/boot/noel/wine $r/boot/modules $r/boot/efi
-	cp -R $h/boot/lua $h/boot/defaults $h/boot/fonts $h/boot/firmware $r/boot/
+	cp -R $h/boot/defaults $h/boot/fonts $r/boot/
+	mkdir -p $r/boot/lua $r/boot/firmware
+	cp ${FREEBSD_SRC:-$src/freebsd-src}/stand/lua/*.lua $r/boot/lua/
+	cp $h/boot/firmware/intel-ucode.bin $r/boot/firmware/ 2>/dev/null || :
 	cp $h/boot/device.hints $h/boot/loader $h/boot/loader.efi $h/boot/pmbr $h/boot/gptboot $h/boot/loader.help.bios $r/boot/ 2>/dev/null || :
 	for f in $h/boot/noel/*.ko; do cp $f $r/boot/noel/; done
 	install -m 444 $k/kernel $r/boot/noel/kernel
@@ -102,8 +107,11 @@ system() {
 	done
 	kldxref $r/boot/noel
 	cp $h/boot/noel/wine.tar $r/boot/noel/wine.tar
-	# firmware for the Wi-Fi and graphics chips
-	[ -d $obj/live-firmware ] && cp -R $obj/live-firmware/. $r/boot/
+	# the path it was built in is nobody's business: another of the same length
+	home=$(dirname "$src"); same=$(printf "%-${#home}s" /noel | tr ' ' _)
+	chmod u+w $r/boot/noel/wine.tar $r/boot/noel/*.ko
+	LC_ALL=C perl -pi -e "s{\\Q$home\\E}{$same}g" $r/boot/noel/wine.tar $r/boot/noel/dmabuf.ko $r/boot/noel/ttm.ko \
+		$r/boot/noel/drm.ko $r/boot/noel/i915kms.ko $r/boot/noel/amdgpu.ko $r/boot/noel/radeonkms.ko
 	[ -d $r/boot/modules ] && kldxref $r/boot/modules
 	cat >$r/boot/loader.conf <<F
 kernel="noel"
@@ -126,23 +134,16 @@ F
 	install -o root -m 4555 $src/rifle/rifle $r/usr/bin/doas
 	chmod 600 $r/etc/doas.conf
 	cp $here/live/etc/os-release $r/usr/local/etc/os-release
-	# what xfdesktop draws on a monitor it has no settings for
-	cp $here/live/usr/local/share/backgrounds/chamesle/default.svg $r/usr/local/share/backgrounds/xfce/xfce-x.svg
 	ln -sf /usr/share/zoneinfo/UTC $r/etc/localtime
-	mkdir -p $r/etc/ssl $r/etc/X11 $r/var/lib/lightdm
+	mkdir -p $r/etc/ssl
 	[ -e $r/etc/ssl/cert.pem ] || ln -sf ../../usr/local/share/certs/ca-root-nss.crt $r/etc/ssl/cert.pem
 	grep -q /usr/local/bin/oksh $r/etc/shells || echo /usr/local/bin/oksh >>$r/etc/shells
-	# the stick's user, new each time: nothing of a test stays in its home
-	chroot $r pw usershow live >/dev/null 2>&1 && chroot $r pw userdel live
-	rm -rf "${r:?}/home/live"
-	# what only building programs needs, 2 GB of it: mag -f install NAME brings a package's back
-	find $r/usr/local/lib $r/usr/local/llvm* -name '*.a' -type f -exec rm -f {} +
-	rm -rf "${r:?}/usr/local/share/doc" "${r:?}/usr/local/share/gtk-doc" "${r:?}/usr/local/share/info" "${r:?}/usr/local/share/examples"
-	for d in $r/usr/local/llvm*; do rm -rf "${d:?}/bin" "${d:?}/include" "${d:?}/share"; done
-	chroot $r pw useradd live -c "Chamesle live" -m -k /etc/skel -s /usr/local/bin/oksh -G wheel,operator,video -w none
-	mkdir -p $r/home/live/Desktop
-	for f in chamesle-install chamesle-wifi; do install -m 755 $here/live/usr/local/share/applications/$f.desktop $r/home/live/Desktop/; done
-	chown -R $(chroot $r pw usershow live | cut -d: -f3,4) $r/home/live
+	# the stick logs root in and says what to do; what an installed system has instead is beside it
+	mv $r/etc/dinit.d/getty-ttyv0 $r/etc/dinit.d/getty-ttyv0.login; mv $r/etc/dinit.d/getty-ttyv0.live $r/etc/dinit.d/getty-ttyv0
+	mv $r/etc/motd $r/etc/motd.login; mv $r/etc/motd.live $r/etc/motd
+	grep -q '^al.Pc:' $r/etc/gettytab || printf 'al.Pc:\\\n\t:al=root:tc=Pc:\n' >>$r/etc/gettytab
+	mkdir -p $r/etc/skel $r/home
+	printf 'permit persist :wheel\npermit nopass :wheel as root cmd chamesle-wifi\n' >$r/etc/doas.conf
 	chown -R root:wheel $r/etc $r/boot $r/usr/libexec $r/usr/bin $r/compat 2>/dev/null
 	chmod 4555 $r/usr/bin/doas; for f in login su passwd; do chmod 4555 $r/usr/bin/$f; done
 	rm -rf $r/etc/hostid $r/var/cache/mag/index.old
@@ -158,7 +159,7 @@ image() {
 	mv $r/var/cache/mag/pkg $obj/live-pkgs.$$; mv $r/tmp $obj/live-tmp.$$
 	mkdir -p $r/var/cache/mag/pkg
 	mkdir -m 1777 $r/tmp
-	makefs -t ffs -B little -o label=chamesle,version=2,softupdates=1,density=32768 -b 10% -f 15% $o/root.ufs $r || bad=1
+	makefs -t ffs -B little -o label=chamesle,version=2,softupdates=1,density=32768 -b 300m -f 15% $o/root.ufs $r || bad=1
 	rmdir $r/var/cache/mag/pkg; mv $obj/live-pkgs.$$ $r/var/cache/mag/pkg
 	rmdir $r/tmp; mv $obj/live-tmp.$$ $r/tmp
 	[ -z "$bad" ] || exit 1

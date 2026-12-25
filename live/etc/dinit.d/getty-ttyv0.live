@@ -1,0 +1,7 @@
+# the stick's console: root, without asking. the installer makes it a login
+type = process
+command = /usr/libexec/getty al.Pc ttyv0
+after = system
+restart = true
+restart-delay = 1
+restart-limit-count = 0
