@@ -39,7 +39,7 @@ base() {
 	done
 	for d in lib usr/lib; do
 		# not LLVM's own, which only a compiler or debugger wants
-		(cd $h/$d && find . -maxdepth 1 \( -name '*.so.[0-9]*' -o -name 'pam_*.so*' \) ! -name 'libprivatecl*' ! -name 'libprivatell*' | tar cf - -T -) | tar xpf - --no-fflags -C $r/$d
+		(cd $h/$d && find . -maxdepth 1 \( -name '*.so.[0-9]*' -o -name libomp.so -o -name 'pam_*.so*' \) ! -name 'libprivatecl*' ! -name 'libprivatell*' | tar cf - -T -) | tar xpf - --no-fflags -C $r/$d
 	done
 	cp -Rp $h/lib/geom $r/lib/
 	chflags -R 0 $r/bin $r/sbin $r/lib $r/libexec $r/usr/bin $r/usr/sbin $r/usr/lib $r/usr/libexec
