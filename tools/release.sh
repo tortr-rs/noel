@@ -13,6 +13,7 @@ steps="base pkgs system"; [ "$1" = --keep ] && steps=system
 mount | grep -q " on $r/" && { echo "release: something is mounted in $r" >&2; exit 1; }
 step() { echo "== $* $(date +%T)"; }
 step kernel; su -m "$me" -c "HOME=$(eval echo "~$me") sh '$here/tools/kernel.sh'"
+step ports; su -m "$me" -c "HOME=$(eval echo "~$me") sh '$here/tools/ports.sh'"
 step own; su -m "$me" -c "HOME=$(eval echo "~$me") sh '$here/tools/own.sh'"
 if [ "$1" != --keep ]; then
 	if [ -d "$r" ]; then

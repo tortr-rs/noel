@@ -66,22 +66,15 @@ find "$w" -type f \( -name '*.so' -o -name '*.dll' -o -name '*.exe' -o -name '*.
 	-exec llvm-strip --strip-debug {} + 2>/dev/null || :
 # import libraries are for building programs
 find "$w/usr/local/lib/wine" -name '*.a' -delete
-# DXVK and VKD3D-Proton, their releases: ntdll's loader takes them where the card's Vulkan is good enough
-dxvk=3.2.1 vkd3d=3.2
-g=https://github.com raw=https://raw.githubusercontent.com
+# DXVK and VKD3D-Proton, built by tools/dxvk.sh: ntdll's loader takes them where the card's Vulkan is good enough
+sh "$here/tools/dxvk.sh"
+raw=https://raw.githubusercontent.com
 get() { [ -f "$obj/dxvk/$1" ] || curl -fL -o "$obj/dxvk/$1" "$2"; }
-mkdir -p "$obj/dxvk"
-get dxvk-$dxvk.tar.gz $g/doitsujin/dxvk/releases/download/v$dxvk/dxvk-$dxvk.tar.gz
-get vkd3d-proton-$vkd3d.tar.zst $g/HansKristian-Work/vkd3d-proton/releases/download/v$vkd3d/vkd3d-proton-$vkd3d.tar.zst
-get LICENSE.dxvk $raw/doitsujin/dxvk/v$dxvk/LICENSE
-get LICENSE.vkd3d-proton $raw/HansKristian-Work/vkd3d-proton/v$vkd3d/LICENSE
-rm -rf "$obj/dxvk/x"; mkdir -p "$obj/dxvk/x"
-tar -xf "$obj/dxvk/dxvk-$dxvk.tar.gz" -C "$obj/dxvk/x"
-tar -xf "$obj/dxvk/vkd3d-proton-$vkd3d.tar.zst" -C "$obj/dxvk/x"
+get LICENSE.dxvk $raw/doitsujin/dxvk/v3.2.1/LICENSE
+get LICENSE.vkd3d-proton $raw/HansKristian-Work/vkd3d-proton/v3.2/LICENSE
 d=$w/usr/local/lib/wine/dxvk
-mkdir -p "$d/x86_64-windows" "$d/i386-windows"
-cp "$obj/dxvk/x/dxvk-$dxvk/x64/"*.dll "$obj/dxvk/x/vkd3d-proton-$vkd3d/x64/"*.dll "$d/x86_64-windows/"
-cp "$obj/dxvk/x/dxvk-$dxvk/x32/"*.dll "$obj/dxvk/x/vkd3d-proton-$vkd3d/x86/"*.dll "$d/i386-windows/"
+mkdir -p "$d"
+cp -R "$obj/dxvk/clang/x86_64-windows" "$obj/dxvk/clang/i386-windows" "$d/"
 cp "$obj/dxvk/LICENSE.dxvk" "$obj/dxvk/LICENSE.vkd3d-proton" "$here/wine/COPYING.LIB" "$d/"
 chmod 644 "$d"/*-windows/*.dll "$d"/COPYING.LIB "$d"/LICENSE.*
 "$tools/tools/winebuild/winebuild" --builtin "$d"/*-windows/*.dll

@@ -45,7 +45,7 @@ bytes=$(diskinfo "$disk" | awk '{ print $3 }')
 fs=ufs pool=
 if [ -f /boot/mag-boot.efi ]; then
 	set -- ufs "simple and light, good on any machine" zfs "snapshots, checksums, compression; 2 GB of memory or more"
-	[ -x /usr/local/sbin/mke2fs ] && set -- "$@" ext4 "Linux writes it too; no journal, slower to start"
+	[ -x /usr/sbin/mke2fs ] && set -- "$@" ext4 "Linux writes it too; no journal, slower to start"
 	fs=$(d --title "File system" --default-item ufs --menu "What the disk is to have" 0 0 4 "$@") || out
 fi
 
@@ -103,7 +103,7 @@ ufs)	run newfs -U -j -L "ch$id" /dev/${p}4
 	run mount -o noatime /dev/${p}4 $m
 	from="ufs:/dev/ufs/ch$id" line="/dev/ufs/ch$id	/		ufs	rw,noatime	1	1";;
 ext4)	kldload -nq ext2fs
-	run /usr/local/sbin/mke2fs -q -F -t ext4 -O ^has_journal -L "ch$id" /dev/${p}4
+	run /usr/sbin/mke2fs -q -F -t ext4 -O ^has_journal -L "ch$id" /dev/${p}4
 	run mount -t ext2fs -o noatime /dev/${p}4 $m
 	from="ext2fs:/dev/gpt/ch$id" line="/dev/gpt/ch$id	/		ext2fs	rw,noatime	1	1";;
 zfs)	# a pool of its own name, so that two Chamesles in one machine do not take each other's

@@ -28,7 +28,7 @@ base() {
 	    sbin/pfctl sbin/ldconfig bin/ps bin/kenv usr/bin/login usr/bin/su usr/bin/passwd usr/bin/top \
 	    usr/bin/tar usr/bin/awk usr/bin/less usr/bin/vi usr/bin/procstat usr/bin/netstat usr/sbin/pw usr/sbin/arp \
 	    usr/sbin/kbdcontrol usr/sbin/vidcontrol \
-	    usr/sbin/moused usr/sbin/powerd usr/sbin/ntpd usr/sbin/sshd usr/sbin/pciconf usr/sbin/efibootmgr \
+	    usr/sbin/moused usr/sbin/powerd usr/sbin/sshd usr/sbin/pciconf usr/sbin/efibootmgr \
 	    usr/sbin/kldxref usr/sbin/devctl usr/sbin/makefs usr/libexec/getty usr/bin/bsddialog sbin/geom sbin/swapctl usr/sbin/diskinfo sbin/bsdlabel \
 	    sbin/tunefs usr/sbin/mixer usr/bin/ssh usr/bin/scp usr/bin/sftp usr/bin/ssh-keygen usr/bin/ssh-agent usr/bin/ssh-add \
 	    usr/libexec/sshd-session usr/libexec/sshd-auth usr/libexec/sftp-server \
@@ -38,7 +38,8 @@ base() {
 		cp -p $h/$f $r/$f
 	done
 	for d in lib usr/lib; do
-		(cd $h/$d && find . -maxdepth 1 \( -name '*.so.[0-9]*' -o -name 'pam_*.so*' \) | tar cf - -T -) | tar xpf - --no-fflags -C $r/$d
+		# not LLVM's own, which only a compiler or debugger wants
+		(cd $h/$d && find . -maxdepth 1 \( -name '*.so.[0-9]*' -o -name 'pam_*.so*' \) ! -name 'libprivatecl*' ! -name 'libprivatell*' | tar cf - -T -) | tar xpf - --no-fflags -C $r/$d
 	done
 	cp -Rp $h/lib/geom $r/lib/
 	chflags -R 0 $r/bin $r/sbin $r/lib $r/libexec $r/usr/bin $r/usr/sbin $r/usr/lib $r/usr/libexec
@@ -98,6 +99,8 @@ system() {
 	for f in c/libc-chamesle.so:lib/libc-chamesle.so rifle/rifle:usr/bin/rifle mag/mag:usr/bin/mag mag/mag:sbin/init; do
 		install -m 755 $own/${f%%:*} $r/${f#*:}.new && mv -f $r/${f#*:}.new $r/${f#*:}
 	done
+	# curl and the ext4 tools of tools/ports.sh
+	cp -R $obj/ports/usr/. $r/usr/; mv $r/usr/share/mke2fs.conf $r/etc/mke2fs.conf
 	# the kernel, every module, its Wine, the graphics drivers built against it
 	rm -rf $r/boot/noel; mkdir -p $r/boot/noel/wine $r/boot/modules $r/boot/efi
 	cp -R $h/boot/defaults $h/boot/fonts $r/boot/
@@ -156,15 +159,17 @@ F
 	ln -sf /usr/share/zoneinfo/UTC $r/etc/localtime
 	mkdir -p $r/etc/ssl
 	/usr/sbin/certctl -D $r rehash >/dev/null	# curl looks in certs/, others in cert.pem
-	[ -e $r/etc/ssl/cert.pem ] || ln -sf ../../usr/local/share/certs/ca-root-nss.crt $r/etc/ssl/cert.pem
 	grep -q /usr/local/bin/oksh $r/etc/shells || echo /usr/local/bin/oksh >>$r/etc/shells
 	# the stick logs root in and says what to do; what an installed system has instead is beside it
 	mv $r/etc/dinit.d/getty-ttyv0 $r/etc/dinit.d/getty-ttyv0.login; mv $r/etc/dinit.d/getty-ttyv0.live $r/etc/dinit.d/getty-ttyv0
 	mv $r/etc/motd $r/etc/motd.login; mv $r/etc/motd.live $r/etc/motd
+	# who logs in gets joey as the editor, until their ~/.profile says something else
+	sed -i '' 's/:setenv=BLOCKSIZE=K:/:setenv=BLOCKSIZE=K,EDITOR=joey,VISUAL=joey:/' $r/etc/login.conf
 	grep -q '^al.Pc:' $r/etc/gettytab || printf 'al.Pc:\\\n\t:al=root:tc=Pc:\n' >>$r/etc/gettytab
 	mkdir -p $r/etc/skel $r/home
 	chown -R root:wheel $r/etc $r/boot $r/usr/libexec $r/usr/bin $r/compat 2>/dev/null
 	chmod 4555 $r/usr/bin/doas; for f in login su passwd; do chmod 4555 $r/usr/bin/$f; done
+	python3.12 -I $here/tools/nognu.py $r $obj/wine.tar || exit 1
 	rm -rf $r/etc/hostid $r/var/cache/mag/index.old
 }
 
