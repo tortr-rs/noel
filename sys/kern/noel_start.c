@@ -98,6 +98,7 @@ noel_start_show(const char *why)
 
 	if (!atomic_cmpset_int(&cn_quiet, 1, 0))
 		return;
+	cn_mute = 0;
 	cnvprintf(NV_YELLOW, "\r\033[K\n   %s\n\n", why);
 	replay(NULL);
 }

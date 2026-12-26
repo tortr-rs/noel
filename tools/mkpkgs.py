@@ -98,7 +98,7 @@ def taken(root):
 
 def owner(root, p):
     if p == 'boot/noel/wine.tar': return 'noel-wine'
-    if p.startswith('boot/noel/'): return 'noel'
+    if p.startswith(('boot/noel/', 'usr/share/licenses/noel/')): return 'noel'
     if p in LIBC: return 'chamesle-libc'
     if p in MAG: return 'mag'
     f = f'{root}/{p}'

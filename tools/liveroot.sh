@@ -147,6 +147,7 @@ vfs.root.mountfrom="ufs:/dev/ufs/chamesle"
 chamesle.live="YES"
 F
 	cp -R $here/live/. $r/
+	mkdir -p $r/usr/share/licenses/noel; install -m 444 $here/COPYRIGHT $r/usr/share/licenses/noel/COPYRIGHT
 	ln -sf ../usr/libexec/chamesle/shutdown $r/sbin/shutdown
 	for a in reboot halt poweroff; do printf '#!/bin/sh\nexec /usr/bin/svc %s\n' $a >$r/sbin/$a; chmod 755 $r/sbin/$a; done
 	install -o root -m 4555 $own/rifle/rifle $r/usr/bin/doas

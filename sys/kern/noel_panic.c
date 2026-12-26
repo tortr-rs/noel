@@ -34,18 +34,18 @@ static const struct { const char *in, *say; } words[] = {
 	{ "kdb_sysctl_panic", "Somebody asked for this crash with sysctl debug.kdb.panic." },
 	{ "mount root", "The disk or partition with the system could not be used." },
 	{ "no init", "The first program of the system, init, is missing or does not run." },
-	{ "nit died", "The first program of the system, init, ended." },
-	{ "kmem", "The kernel ran out of memory." },
+	{ "Going nowhere without my init", "The first program of the system, init, ended." },
+	{ "kmem_malloc", "The kernel ran out of memory." },
 	{ "out of swap", "The computer ran out of memory." },
-	{ "ufs", "The kernel found an error in a file system." },
-	{ "ffs", "The kernel found an error in a file system." },
+	{ "ufs_", "The kernel found an error in a file system." },
+	{ "ffs_", "The kernel found an error in a file system." },
 	{ "zfs", "The kernel found an error in a file system." },
 	{ "NMI", "The hardware reported a serious error." },
 	{ "achine check", "The hardware reported a serious error." },
 	{ "double fault", "The kernel ran out of stack, or its state was damaged." },
 	{ "general protection", "The kernel did something the processor does not allow." },
 	{ "watchdog", "The kernel did not respond for too long." },
-	{ "lock", "The kernel waited too long for a lock, or used one wrongly." },
+	{ "spin lock", "A part of the kernel waited too long for another." },
 };
 
 /* before the messages of a trap in the kernel */
@@ -191,8 +191,8 @@ noel_panic(const char *msg)
 		snprintf(buf, sizeof(buf), "the kernel's own %s", td->td_name);
 	else
 		snprintf(buf, sizeof(buf), "%s (process %d)%s", td->td_proc->p_comm,
-		    td->td_proc->p_pid, td->td_intr_nesting_level > 1 ?
-		    ", interrupted by a device" : "");
+		    td->td_proc->p_pid, td->td_intr_nesting_level > 0 ?
+		    ", in an interrupt" : "");
 	field("Running", buf);
 
 	n = 0;
