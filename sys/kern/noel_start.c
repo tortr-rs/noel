@@ -11,7 +11,6 @@
 #include <sys/ctype.h>
 #include <sys/pciio.h>
 #include <sys/bus.h>
-#include <sys/callout.h>
 #include <sys/conf.h>
 #include <sys/cons.h>
 #include <sys/kernel.h>
@@ -20,17 +19,22 @@
 #include <sys/msgbuf.h>
 #include <sys/mutex.h>
 #include <sys/noel.h>
+#include <sys/kthread.h>
 #include <sys/proc.h>
 #include <sys/reboot.h>
+#include <sys/sched.h>
 #include <sys/sbuf.h>
 #include <sys/smp.h>
 #include <sys/socket.h>
 #include <sys/tty.h>
+#include <sys/unistd.h>
 #include <sys/vmmeter.h>
 
 #include <vm/vm.h>
 #include <vm/vm_param.h>
 
+#include <machine/clock.h>
+#include <machine/cpufunc.h>
 #include <machine/md_var.h>
 
 #include <geom/geom.h>
@@ -51,9 +55,9 @@
 
 const char *noel_attaching;
 
-static struct callout start_co;
 static u_int start_seq;
-static bool start_armed;	/* the timer runs: a hang shows by itself */
+static bool start_armed;	/* a hang shows by itself */
+static bool start_ticks;	/* timers run */
 static int start_inited;	/* seconds since init began, from 1 */
 
 void
@@ -85,7 +89,8 @@ replay(const char *match)
 			line[len] = '\0';
 			if (match == NULL || strstr(line, match) != NULL)
 				cnvprintf(match ? NV_GREY : 0, "%s%s%s", match ? "     " : "",
-				    line, buf[i] == '\n' || match ? "\n" : "");
+				    line[0] == '<' && line[1] != '\0' && line[2] == '>' ?
+				    line + 3 : line, buf[i] == '\n' || match ? "\n" : "");
 			len = 0;
 		}
 	}
@@ -99,8 +104,9 @@ noel_start_show(const char *why)
 	if (!atomic_cmpset_int(&cn_quiet, 1, 0))
 		return;
 	cn_mute = 0;
-	cnvprintf(NV_YELLOW, "\r\033[K\n   %s\n\n", why);
+	cnvputs(NV_GREY, "\r\033[K\n");
 	replay(NULL);
+	cnvprintf(NV_YELLOW, "\n   %s The messages so far are above.\n\n", why);
 }
 
 void
@@ -195,26 +201,41 @@ start_banner(void *arg __unused)
 }
 SYSINIT(noel_banner, SI_SUB_COPYRIGHT, SI_ORDER_FIRST, start_banner, NULL);
 
+/* a thread and not a callout: no timer ticks while the drivers start */
 static void
 start_timer(void *arg __unused)
 {
 	struct tty *tp;
+	uint64_t t;
+	int s;
 
-	if (!cn_quiet)
-		return;
-	if (start_inited == 0) {
-		noel_start_show("The start takes longer than it should. The messages so far:");
-		return;
+	for (s = 0; cn_quiet; s++) {
+		if (start_ticks)
+			pause("start", hz);
+		else
+			/* shortcut: without a TSC a hang in a driver shows only its name */
+			for (t = rdtsc(); !start_ticks && (tsc_freq == 0 || rdtsc() - t < tsc_freq);)
+				kern_yield(PRI_UNCHANGED);
+		if (start_inited) {
+			/* a session on the first screen: the login is there */
+			tp = vt_consdev.vd_windows[0]->vw_terminal->tm_tty;
+			if (tp != NULL && tp->t_session != NULL)
+				cn_quiet = 0;
+			else if (++start_inited > LOGIN_WAIT)
+				noel_start_show("There is no login yet.");
+		} else if (s >= START_WAIT)
+			noel_start_show("The start takes longer than it should.");
 	}
-	/* a session on the first screen: the login is there */
-	tp = vt_consdev.vd_windows[0]->vw_terminal->tm_tty;
-	if (tp != NULL && tp->t_session != NULL)
-		cn_quiet = 0;
-	else if (++start_inited > LOGIN_WAIT)
-		noel_start_show("No login yet. The kernel's messages so far:");
-	else
-		callout_schedule(&start_co, hz);
+	kthread_exit();
 }
+
+static void
+start_ticking(void *arg __unused)
+{
+
+	start_ticks = true;
+}
+SYSINIT(noel_ticking, SI_SUB_CLOCKS, SI_ORDER_ANY, start_ticking, NULL);
 
 static void
 start_watch(void *arg __unused)
@@ -222,6 +243,7 @@ start_watch(void *arg __unused)
 	char buf[80], cpu[64];
 	const char *p;
 	quad_t mb;
+	struct thread *td;
 	int n;
 
 	if (!cn_quiet)
@@ -251,9 +273,14 @@ start_watch(void *arg __unused)
 		snprintf(buf, sizeof(buf), "%jd GB", (intmax_t)(mb + 1023) >> 10);
 	field("Memory", buf);
 
-	/* not on the processor that starts the drivers: one that spins must not stop the timer too */
-	callout_init(&start_co, 1);
-	callout_reset_on(&start_co, START_WAIT * hz, start_timer, NULL, mp_maxid);
+	if (kthread_add(start_timer, NULL, NULL, &td, RFSTOPPED, 0, "start") != 0) {
+		noel_start_show("No thread to watch the start.");
+		return;
+	}
+	/* on any processor: the thread that starts the drivers moves too */
+	thread_lock(td);
+	sched_prio(td, PUSER);
+	sched_add(td, SRQ_BORING);
 	start_armed = true;
 }
 SYSINIT(noel_watch, SI_SUB_CONFIGURE, SI_ORDER_FIRST, start_watch, NULL);
@@ -358,5 +385,4 @@ noel_start_done(void)
 		return;
 	cnvputs(NV_GREY, "\n");
 	start_inited = 1;
-	callout_reset(&start_co, hz, start_timer, NULL);
 }
