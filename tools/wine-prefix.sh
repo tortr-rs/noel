@@ -27,11 +27,12 @@ done | awk -F'\t' '{ k = $1 "\t" $2; n[k] = n[k] " " $3 } END { for (k in n) pri
 mv "$t/p/drive_c/users/$u" "$t/p/drive_c/users/@user@"
 find "$t/p/drive_c/users" -type l -exec rm {} +
 cp -R "$t/p/drive_c" "$d/drive_c"
+h=$(hostname | cut -d. -f1) H=$(hostname | cut -d. -f1 | tr a-z A-Z)
 g=$(sed -n 's/^"MachineGuid"="\(.*\)"/\1/p' "$t/p/system.reg" | head -1)
 for r in system user userdef; do
-	sed "s,$t/home,@home@,g; s,$t/p,@prefix@,g; s,\\\\\\\\$u\\\\\\\\,\\\\\\\\@user@\\\\\\\\,g; s,\\\\\\\\$u\",\\\\\\\\@user@\",g; s,\"$u\",\"@user@\",g; s,${g:-none},@guid@,g" "$t/p/$r.reg" >"$d/$r.reg"
+	sed "s,$t/home,@home@,g; s,$t/p,@prefix@,g; s,\\\\\\\\$u\\\\\\\\,\\\\\\\\@user@\\\\\\\\,g; s,\\\\\\\\$u\",\\\\\\\\@user@\",g; s,\"$u\",\"@user@\",g; s,${g:-none},@guid@,g; s,$H\",@HOST@\",g; s,\"$h\",\"@host@\",g" "$t/p/$r.reg" >"$d/$r.reg"
 done
-if grep -l "$u" "$d"/*.reg; then echo "wine-prefix: $u is still in there" >&2; exit 1; fi
+if grep -l -i -e "$u" -e "$h" "$d"/*.reg; then echo "wine-prefix: $u or $h is still in there" >&2; exit 1; fi
 cat >"$d/new" <<'N'
 # new PREFIX DATA: run by Wine for a prefix that is not there yet
 p=$1 d=$2/prefix lib=${2%/share/wine}/lib/wine u=$(id -un)
@@ -47,9 +48,9 @@ for n in Desktop Documents Downloads Music Pictures Videos; do
 	[ -d "$HOME/$n" ] && rmdir "$p/drive_c/users/$u/$n" 2>/dev/null && ln -s "$HOME/$n" "$p/drive_c/users/$u/$n"
 done
 date -r "$2/wine.inf" +%s >"$p/.update-timestamp"
-g=$(uuidgen)
+g=$(uuidgen) h=$(hostname | cut -d. -f1 | cut -c1-15); H=$(echo "$h" | tr a-z A-Z)
 for r in user userdef system; do
-	sed "s,@home@,$HOME,g; s,@prefix@,$p,g; s,@user@,$u,g; s,@guid@,$g,g" "$d/$r.reg" >"$p/$r.reg"
+	sed "s,@home@,$HOME,g; s,@prefix@,$p,g; s,@user@,$u,g; s,@guid@,$g,g; s,@host@,$h,g; s,@HOST@,$H,g" "$d/$r.reg" >"$p/$r.reg"
 done
 N
 wc -l "$d/list"; du -sh "$d"
