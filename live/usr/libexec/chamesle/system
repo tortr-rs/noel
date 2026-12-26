@@ -2,7 +2,7 @@
 # run once at boot, before every other service
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 [ -s /etc/hostname ] && hostname "$(cat /etc/hostname)"
-ifconfig lo0 127.0.0.1/8 up
+net lo0 127.0.0.1/8; net lo0 up
 [ -f /etc/fstab ] && { mount -a 2>/dev/null; swapon -a 2>/dev/null; }
 # the first boot of a system: an identity of its own
 [ -s /etc/hostid ] || kenv -q smbios.system.uuid > /etc/hostid || uuidgen > /etc/hostid
@@ -28,7 +28,7 @@ devfs -m /dev rule applyset
 [ -f /etc/sysctl.conf ] && sed 's/#.*//' /etc/sysctl.conf | while read -r l; do [ -n "$l" ] && sysctl "$l" >/dev/null; done
 km=$(cat /etc/keymap 2>/dev/null)
 [ -n "$km" ] && kbdcontrol -l "$km" </dev/ttyv0
-mkdir -p /var/run/dhclient /var/run/wpa_supplicant /var/run/dbus /var/lib/dbus /var/db/ntp /var/run/user
+mkdir -p /var/run/dbus /var/lib/dbus /var/db/ntp /var/run/user
 cp /etc/motd /var/run/motd
 : >/var/run/utx.active
 [ -s /etc/machine-id ] || uuidgen | tr -d - >/etc/machine-id

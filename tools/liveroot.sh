@@ -10,6 +10,7 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
 here=$(cd "$(dirname "$0")/.." && pwd)
 src=${CHAMESLE_SRC:-$(dirname "$here")}
 obj=${NOEL_OBJ:-$(dirname "$src")/obj-noel}
+own=${OWN:-$obj/own}	# c, rifle and mag as tools/own.sh built them
 r=${LIVE:-$obj/live}
 h=${HOST:-}
 umask 022
@@ -21,12 +22,12 @@ base() {
 	mkdir -p -m 1777 $r/tmp $r/var/tmp
 	mkdir -p -m 700 $r/root
 	# FreeBSD's tools for the hardware, where Chamesle has none, and the libraries packages link to
-	for f in sbin/ifconfig sbin/dhclient sbin/dhclient-script sbin/route sbin/sysctl sbin/kldload sbin/kldstat sbin/kldunload \
+	for f in sbin/ifconfig sbin/route sbin/sysctl sbin/kldload sbin/kldstat sbin/kldunload \
 	    sbin/devd sbin/devfs sbin/mount sbin/umount sbin/mount_msdosfs sbin/mount_nullfs sbin/mdconfig sbin/gpart sbin/newfs \
 	    sbin/newfs_msdos sbin/fsck sbin/fsck_ffs sbin/fsck_msdosfs sbin/zfs sbin/zpool sbin/swapon sbin/dmesg sbin/ping \
 	    sbin/pfctl sbin/ldconfig bin/ps bin/kenv usr/bin/login usr/bin/su usr/bin/passwd usr/bin/top \
 	    usr/bin/tar usr/bin/awk usr/bin/less usr/bin/vi usr/bin/procstat usr/bin/netstat usr/sbin/pw usr/sbin/arp \
-	    usr/sbin/wpa_supplicant usr/sbin/wpa_cli usr/sbin/wpa_passphrase usr/sbin/kbdcontrol usr/sbin/vidcontrol \
+	    usr/sbin/kbdcontrol usr/sbin/vidcontrol \
 	    usr/sbin/moused usr/sbin/powerd usr/sbin/ntpd usr/sbin/sshd usr/sbin/pciconf usr/sbin/efibootmgr \
 	    usr/sbin/kldxref usr/sbin/devctl usr/sbin/makefs usr/libexec/getty usr/bin/bsddialog sbin/geom sbin/swapctl usr/sbin/diskinfo sbin/bsdlabel \
 	    sbin/tunefs usr/sbin/mixer usr/bin/ssh usr/bin/scp usr/bin/sftp usr/bin/ssh-keygen usr/bin/ssh-agent usr/bin/ssh-add \
@@ -46,12 +47,12 @@ base() {
 	ln -sf ../libexec/chamesle/pwd_mkdb $r/usr/sbin/pwd_mkdb
 	# ours: the libc under every name a program asks for, the FreeBSD one stays out
 	for n in libc.so.7 libsys.so.7 libthr.so.3 libm.so.5; do rm -f $r/lib/$n $r/usr/lib/$n; done
-	install -m 755 $src/c/libc-chamesle.so $r/lib/libc-chamesle.so
+	install -m 755 $own/c/libc-chamesle.so $r/lib/libc-chamesle.so
 	for n in libc.so.7 libsys.so.7 libthr.so.3 libm.so.5; do ln -sf libc-chamesle.so $r/lib/$n; done
 	ln -sf ../lib/libc-chamesle.so $r/libexec/ld-elf.so.1
 	# rifle has every name it knows, except where a FreeBSD tool of that name was copied above
-	install -m 755 $src/rifle/rifle $r/usr/bin/rifle
-	for a in $(ls $src/rifle/bin); do
+	install -m 755 $own/rifle/rifle $r/usr/bin/rifle
+	for a in $(ls $own/rifle/bin); do
 		case $a in doas|foobar) continue;; esac
 		for d in bin sbin usr/bin usr/sbin; do [ -e $r/$d/$a ] && continue 2; done
 		ln -sf /usr/bin/rifle "$r/usr/bin/$a"
@@ -60,15 +61,15 @@ base() {
 	for a in sh ls cat cp mv rm ln mkdir rmdir chmod date echo expr hostname kill pwd sleep stty sync test '[' dd df ed; do
 		[ -e "$r/bin/$a" ] || ln -sf /usr/bin/rifle "$r/bin/$a"
 	done
-	install -m 755 $src/mag/mag $r/usr/bin/mag
-	install -m 755 $src/mag/mag $r/sbin/init
+	install -m 755 $own/mag/mag $r/usr/bin/mag
+	install -m 755 $own/mag/mag $r/sbin/init
 	for a in svc winchester; do ln -sf mag $r/usr/bin/$a; done
 	printf '#!/bin/sh\n# service NAME COMMAND, for packages'"'"' scripts: our linker needs no ldconfig, the rest is winchester'"'"'s\ncase $1 in ldconfig) exit 0;; esac\nexec svc "$2" "$1"\n' >$r/usr/sbin/service
 	chmod 755 $r/usr/sbin/service
 	# settings from FreeBSD's source tree: never from the machine that builds, whose own could be somebody's
 	f=${FREEBSD_SRC:-$src/freebsd-src}
 	cp $f/usr.bin/login/login.conf $f/libexec/getty/gettytab $f/etc/shells $f/sbin/init/ttys $f/lib/libc/net/protocols \
-		$f/usr.sbin/services_mkdb/services $f/lib/libc/rpc/netconfig $f/sbin/devd/devd.conf $f/sbin/dhclient/dhclient.conf $r/etc/
+		$f/usr.sbin/services_mkdb/services $f/lib/libc/rpc/netconfig $f/sbin/devd/devd.conf $r/etc/
 	mkdir -p $r/etc/defaults $r/etc/pam.d $r/etc/ssl $r/etc/ssh
 	cp $f/crypto/openssh/ssh_config $f/crypto/openssh/sshd_config $f/crypto/openssh/moduli $r/etc/ssh/
 	cp $f/sbin/devfs/devfs.rules $r/etc/defaults/
@@ -86,16 +87,16 @@ base() {
 pkgs() {
 	mount -t devfs devfs $r/dev 2>/dev/null || :
 	trap 'umount $r/dev' EXIT
-	env MAG_ROOT=$r $src/mag/mag update
-	env MAG_ROOT=$r $src/mag/mag -y install $(sed 's/#.*//' $here/tools/base.pkgs)
+	env MAG_ROOT=$r $own/mag/mag update
+	env MAG_ROOT=$r $own/mag/mag -y install $(sed 's/#.*//' $here/tools/base.pkgs)
 }
 
 system() {
 	v=$(cat $here/live/etc/chamesle-version)
-	k=$obj/NOEL-HOST
+	k=$obj/NOEL-CLEAN
 	# our own programs again: they may be newer than the base this root was started with
 	for f in c/libc-chamesle.so:lib/libc-chamesle.so rifle/rifle:usr/bin/rifle mag/mag:usr/bin/mag mag/mag:sbin/init; do
-		install -m 755 $src/${f%%:*} $r/${f#*:}.new && mv -f $r/${f#*:}.new $r/${f#*:}
+		install -m 755 $own/${f%%:*} $r/${f#*:}.new && mv -f $r/${f#*:}.new $r/${f#*:}
 	done
 	# the kernel, every module, its Wine, the graphics drivers built against it
 	rm -rf $r/boot/noel; mkdir -p $r/boot/noel/wine $r/boot/modules $r/boot/efi
@@ -105,9 +106,12 @@ system() {
 	chmod 644 $r/boot/lua/*.lua
 	cp $h/boot/firmware/intel-ucode.bin $r/boot/firmware/ 2>/dev/null || :
 	cp $h/boot/device.hints $h/boot/loader $h/boot/loader.efi $h/boot/pmbr $h/boot/gptboot $h/boot/loader.help.bios $r/boot/ 2>/dev/null || :
+	for f in BOOTX64.EFI:mag-boot.efi mag-boot.mbr:mag-boot.mbr mag-boot.bios:mag-boot.bios; do
+		install -m 444 $own/mag/${f%%:*} $r/boot/${f##*:}
+	done
 	for f in $h/boot/noel/*.ko; do cp $f $r/boot/noel/; done
-	# newer than the host's: built from sys/modules by hand
-	for f in $obj/modules/*.ko; do [ -e $f ] && cp $f $r/boot/noel/; done
+	# the ones Noel changes, by tools/kernel.sh
+	for f in $obj/modules-clean/*.ko; do [ -e $f ] && cp $f $r/boot/noel/; done
 	install -m 444 $k/kernel $r/boot/noel/kernel
 	for f in dmabuf/dmabuf ttm/ttm drm/drm i915/i915kms amd/amdgpu/amdgpu radeon/radeonkms; do
 		install -m 555 $src/drm-kmod/$f.ko $r/boot/noel/
@@ -138,12 +142,13 @@ F
 	cp -R $here/live/. $r/
 	ln -sf ../usr/libexec/chamesle/shutdown $r/sbin/shutdown
 	for a in reboot halt poweroff; do printf '#!/bin/sh\nexec /usr/bin/svc %s\n' $a >$r/sbin/$a; chmod 755 $r/sbin/$a; done
-	install -o root -m 4555 $src/rifle/rifle $r/usr/bin/doas
+	install -o root -m 4555 $own/rifle/rifle $r/usr/bin/doas
 	printf 'permit persist :wheel\npermit nopass :wheel as root cmd chamesle-wifi\n' >$r/etc/doas.conf
 	chmod 600 $r/etc/doas.conf
 	cp $here/live/etc/os-release $r/usr/local/etc/os-release
 	ln -sf /usr/share/zoneinfo/UTC $r/etc/localtime
 	mkdir -p $r/etc/ssl
+	/usr/sbin/certctl -D $r rehash >/dev/null	# curl looks in certs/, others in cert.pem
 	[ -e $r/etc/ssl/cert.pem ] || ln -sf ../../usr/local/share/certs/ca-root-nss.crt $r/etc/ssl/cert.pem
 	grep -q /usr/local/bin/oksh $r/etc/shells || echo /usr/local/bin/oksh >>$r/etc/shells
 	# the stick logs root in and says what to do; what an installed system has instead is beside it
@@ -161,7 +166,7 @@ image() {
 	o=$obj/release; mkdir -p $o
 	i=$o/chamesle-$v-amd64.img
 	rm -rf $o/esp; mkdir -p $o/esp/EFI/BOOT
-	cp $r/boot/loader.efi $o/esp/EFI/BOOT/BOOTX64.EFI
+	cp $r/boot/mag-boot.efi $o/esp/EFI/BOOT/BOOTX64.EFI
 	makefs -t msdos -o fat_type=16 -o volume_label=CHAMESLE -s 33m $o/esp.img $o/esp >/dev/null
 	mv $r/var/cache/mag/pkg $obj/live-pkgs.$$; mv $r/tmp $obj/live-tmp.$$
 	mkdir -p $r/var/cache/mag/pkg
@@ -170,7 +175,7 @@ image() {
 	rmdir $r/var/cache/mag/pkg; mv $obj/live-pkgs.$$ $r/var/cache/mag/pkg
 	rmdir $r/tmp; mv $obj/live-tmp.$$ $r/tmp
 	[ -z "$bad" ] || exit 1
-	mkimg -s gpt -b $r/boot/pmbr -p freebsd-boot:=$r/boot/gptboot -p efi:=$o/esp.img -p freebsd-ufs:=$o/root.ufs -o $i
+	mkimg -s gpt -b $r/boot/mag-boot.mbr -p freebsd-boot:=$r/boot/mag-boot.bios -p efi:=$o/esp.img -p freebsd-ufs:=$o/root.ufs -o $i
 	rm -rf $o/esp $o/esp.img $o/root.ufs
 	ls -la $i
 }

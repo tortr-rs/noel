@@ -1,19 +1,28 @@
 #!/bin/sh
-# the release from nothing, as root: tools/release.sh. what mag downloaded before is used again
+# the release, as root: tools/release.sh [--keep]
+# from nothing, except the packages mag downloaded before; --keep: only our own parts new, over the root of last time
 set -e
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
 here=$(cd "$(dirname "$0")/.." && pwd)
 obj=${NOEL_OBJ:-$(dirname "$(dirname "$here")")/obj-noel}
 r=${LIVE:-$obj/live}
+repo=${REPO:-$obj/repo}
+me=$(stat -f %Su "$here")
+key=${KEY:-$(eval echo "~$me")/.chamesle-keys/chamesle-20261118.rsa}
+steps="base pkgs system"; [ "$1" = --keep ] && steps=system
 mount | grep -q " on $r/" && { echo "release: something is mounted in $r" >&2; exit 1; }
-if [ -d "$r" ]; then
-	[ -d "$r/var/cache/mag/pkg" ] && mv "$r/var/cache/mag/pkg" "$obj/live-cache"
-	mv "$r" "$r.old"
+step() { echo "== $* $(date +%T)"; }
+step kernel; su -m "$me" -c "HOME=$(eval echo "~$me") sh '$here/tools/kernel.sh'"
+step own; su -m "$me" -c "HOME=$(eval echo "~$me") sh '$here/tools/own.sh'"
+if [ "$1" != --keep ]; then
+	if [ -d "$r" ]; then
+		[ -d "$r/var/cache/mag/pkg" ] && mv "$r/var/cache/mag/pkg" "$obj/live-cache"
+		rm -rf "$r.old"; mv "$r" "$r.old"
+	fi
+	mkdir -p "$r/var/cache/mag"
+	[ -d "$obj/live-cache" ] && mv "$obj/live-cache" "$r/var/cache/mag/pkg"
 fi
-mkdir -p "$r/var/cache/mag"
-[ -d "$obj/live-cache" ] && mv "$obj/live-cache" "$r/var/cache/mag/pkg"
-for s in base pkgs system image; do
-	echo "== $s $(date +%T)"
-	sh "$here/tools/liveroot.sh" $s
-done
-echo "== done $(date +%T)"
+for s in $steps; do step $s; sh "$here/tools/liveroot.sh" $s; done
+step repo; python3.12 -I "$here/tools/mkpkgs.py" all "$r" "$repo" "$key"
+step image; sh "$here/tools/liveroot.sh" image
+step done
