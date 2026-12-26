@@ -56,6 +56,7 @@ fi
 mkdir -p /var/db; : >$mark; sync
 ''',
         'post-upgrade': r'''#!/bin/sh
+touch /boot/noel/linker.hints     # as new as the modules it lists, or the kernel warns of each
 sync; rm -f /var/db/noel-upgrading
 # until the restart, modules still have to be the running kernel's
 [ -S /run/winchester.sock ] && [ -d /boot/noel.old ] && [ "$(sysctl -n kern.bootfile)" = /boot/noel/kernel ] &&
