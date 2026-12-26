@@ -117,6 +117,13 @@ system() {
 		install -m 555 $src/drm-kmod/$f.ko $r/boot/noel/
 	done
 	cp $obj/wine.tar $r/boot/noel/wine.tar
+	# Wine starts on a system without packages: what its loader needs is in the base
+	rm -rf $obj/wine-check; mkdir -p $obj/wine-check
+	tar -C $obj/wine-check -xf $obj/wine.tar bin lib/wine/x86_64-unix/ntdll.so
+	for l in $(readelf -d $obj/wine-check/bin/wine $obj/wine-check/bin/wineserver $obj/wine-check/lib/wine/x86_64-unix/ntdll.so | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | sort -u); do
+		[ -e $r/lib/$l ] || [ -e $r/usr/lib/$l ] || { echo "liveroot: Wine needs $l, which the base does not have" >&2; exit 1; }
+	done
+	rm -rf $obj/wine-check
 	# the path it was built in is nobody's business: another of the same length
 	home=$(dirname "$src"); same=$(echo "$home" | sed 's,[^/],_,g')
 	mhome=$(echo "$home" | sed 's,/,?1,g'); msame=$(echo "$same" | sed 's,/,?1,g')	# as Microsoft's names spell it
