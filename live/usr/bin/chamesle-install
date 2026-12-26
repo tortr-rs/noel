@@ -91,7 +91,9 @@ run gpart add -t freebsd-swap -a 1m -s ${swap}g "$disk"
 id=$(uuidgen | cut -c1-8)
 case $fs in ufs) t=freebsd-ufs;; zfs) t=freebsd-zfs;; ext4) t=linux-data;; esac
 run gpart add -t $t -a 1m -l "ch$id" "$disk"
-if [ -f /boot/mag-boot.bios ]; then run gpart bootcode -b /boot/mag-boot.mbr -p /boot/mag-boot.bios -i 1 "$disk"
+if [ -f /boot/mag-boot.bios ]; then
+	run gpart bootcode -b /boot/mag-boot.mbr -p /boot/mag-boot.bios -i 1 "$disk"
+	run dd if=/boot/mag-boot.bios of="/dev/${disk}p1" bs=512 seek=512 conv=sync	# the spare, with Shift held
 else run gpart bootcode -b /boot/pmbr -p /boot/gptboot -i 1 "$disk"; fi
 p=${disk}p
 n=0; while [ ! -e /dev/${p}4 ] && [ $n -lt 10 ]; do sleep 1; n=$((n + 1)); done

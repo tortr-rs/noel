@@ -73,6 +73,7 @@ for d in $t/*; do
 	[ -e /compat/$n ] || { mkdir -p /compat; cp -R "$d" /compat/$n; }
 	echo "$n" >>$seen
 done
+/usr/libexec/chamesle/boot-update
 exit 0
 '''},
 }

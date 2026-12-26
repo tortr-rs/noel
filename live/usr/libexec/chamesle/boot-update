@@ -1,0 +1,81 @@
+#!/bin/sh
+# boot-update: the mag-boot of /boot to where this machine starts it from, after an upgrade brought a new one.
+# only over an older mag-boot, on the disks / is on; other systems' files and the firmware's list stay as they are.
+# the new one is written beside the old, read back and only then takes its place, and the old one stays and starts:
+#   UEFI   mag-boot-old.efi in the same directory
+#   BIOS   the other half of the boot partition, with Shift held while the machine starts
+# cut off anywhere, the machine starts, and the next start does the rest
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+new=/boot/mag-boot done=/var/db/mag-boot.done
+[ "$(kenv -q chamesle.live)" = YES ] && exit 0
+[ -f $new.efi ] && [ -f $new.bios ] && [ -f $new.mbr ] || exit 0
+v=$(cat $new.efi $new.bios $new.mbr | sha256sum | cut -c1-64)
+[ "$(cat $done 2>/dev/null)" = "$v" ] && exit 0
+bad=
+say() { echo "mag-boot: $*"; }
+ours() { grep -aq 'mag-boot: ' "$1"; }
+
+# put DIR NAME: NAME in DIR of the mounted EFI partition
+put() {
+	f=$1/$2 o=$1/mag-boot-old.efi
+	if [ -f "$f" ]; then
+		ours "$f" || return 0
+		cmp -s $new.efi "$f" && { rm -f "$f.new"; return 0; }
+		cp "$f" "$o.new" && sync && cmp -s "$f" "$o.new" && mv -f "$o.new" "$o" && sync || { bad=1; return; }
+	else
+		[ -f "$f.new" ] || return 0	# not one that was being replaced
+	fi
+	cp $new.efi "$f.new" && sync && cmp -s $new.efi "$f.new" && mv -f "$f.new" "$f" && sync || { bad=1; return; }
+	say "${f#"$m"/} is the new one"
+}
+
+efi() {
+	m=$(mount -p | awk -v d="/dev/$1" '$1 == d { print $2; exit }') mine=
+	if [ -z "$m" ]; then
+		m=$(mktemp -d /tmp/efi.XXXXXX) mine=1
+		mount -t msdosfs "/dev/$1" "$m" 2>/dev/null || { fsck_msdosfs -y "/dev/$1" >/dev/null 2>&1; mount -t msdosfs "/dev/$1" "$m" || { rmdir "$m"; bad=1; return; }; }
+	fi
+	# one after the other: at any moment one of the two is whole
+	for d in "$m"/[Ee][Ff][Ii]/[Cc][Hh][Aa][Mm][Ee][Ss][Ll][Ee]; do [ -d "$d" ] && put "$d" mag-boot.efi; done
+	for d in "$m"/[Ee][Ff][Ii]/[Bb][Oo][Oo][Tt]; do [ -d "$d" ] && put "$d" BOOTX64.EFI; done
+	[ -n "$mine" ] && { umount "$m" || umount -f "$m"; rmdir "$m"; }
+}
+
+# the first sector says at 432 where in the partition its mag-boot is: 0 or 512
+bios() {
+	disk=$1 part=$2 t=$(mktemp -d /tmp/bios.XXXXXX)
+	n=$((($(stat -c %s $new.bios) + 511) / 512))
+	dd if=/dev/$disk of=$t/mbr bs=512 count=1 2>/dev/null
+	dd if=/dev/$part of=$t/part bs=512 count=1024 2>/dev/null
+	if ours $t/mbr && [ "$(stat -c %s $t/part)" = 524288 ] && [ $n -le 512 ]; then
+		at=$(od -An -tu2 -j432 -N2 $t/mbr | tr -d ' ')
+		case $at in 512) to=0;; *) at=0 to=512;; esac
+		dd if=$new.bios of=$t/new bs=512 conv=sync 2>/dev/null
+		dd if=$t/part of=$t/now bs=512 skip=$at count=$n 2>/dev/null
+		cp $new.mbr $t/mbr.new
+		if cmp -s $t/new $t/now; then to=$at
+		else
+			dd if=$t/new of=/dev/$part bs=512 seek=$to 2>/dev/null; sync
+			dd if=/dev/$part of=$t/back bs=512 skip=$to count=$n 2>/dev/null
+			cmp -s $t/new $t/back || { bad=1; rm -rf $t; return; }
+		fi
+		[ $to = 512 ] && printf '\000\002' | dd of=$t/mbr.new bs=1 seek=432 conv=notrunc 2>/dev/null
+		dd if=$t/mbr of=$t/a bs=440 count=1 2>/dev/null; dd if=$t/mbr.new of=$t/b bs=440 count=1 2>/dev/null
+		cmp -s $t/a $t/b || { gpart bootcode -b $t/mbr.new $disk >/dev/null && sync && say "$part has the new one"; } || bad=1
+	fi
+	rm -rf $t
+}
+
+r=$(mount -p | awk '$2 == "/" { print $1 }')
+case $r in /dev/*) set -- "$r";; *) set -- $(zpool list -vHP "${r%%/*}" | awk '$1 ~ /^\/dev\// { print $1 }');; esac
+for d; do
+	d=${d#/dev/}
+	p=$(geom label status -s 2>/dev/null | awk -v n="$d" '$1 == n { print $3; exit }'); p=${p:-$d}
+	disk=${p%p[0-9]*}
+	[ "$disk" != "$p" ] || continue
+	gpart show -p "$disk" 2>/dev/null | awk '$4 == "efi" || $4 == "freebsd-boot" { print $4, $3 }' >/tmp/boot-update.$$
+	while read -r type part; do case $type in efi) efi "$part";; *) bios "$disk" "$part";; esac; done </tmp/boot-update.$$
+	rm -f /tmp/boot-update.$$
+done
+[ -z "$bad" ] || { say "not everything could be renewed, the old one stays; the next start tries again"; exit 1; }
+echo "$v" >$done

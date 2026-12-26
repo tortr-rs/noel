@@ -21,7 +21,7 @@ fi
 quiet() { "$@" >"$obj/kernel.log" 2>&1 || { grep -E 'error:|\*\*\*' "$obj/kernel.log" | head >&2; exit 1; }; }
 (cd "$k" && quiet nice make -j"$j" kernel)
 mkdir -p "$obj/modules-clean"
-for m in linux_common linux linux64 fdescfs bsdpers filemon; do
+for m in linux_common linux linux64 fdescfs bsdpers filemon ext2fs; do
 	mkdir -p "$obj/mod-clean/$m"
 	(cd "$w/sys/modules/$m" && quiet nice make MAKEOBJDIR="$obj/mod-clean/$m" SYSDIR="$w/sys" SRCTOP="$t" KERNBUILDDIR="$k" -j"$j")
 	cp "$obj/mod-clean/$m/$m.ko" "$obj/modules-clean/"

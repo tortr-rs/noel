@@ -1005,11 +1005,9 @@ ext2_unmount(struct mount *mp, int mntflags)
 	int error, flags, i, ronly;
 
 	flags = 0;
-	if (mntflags & MNT_FORCE) {
-		if (mp->mnt_flag & MNT_ROOTFS)
-			return (EINVAL);
+	/* / too: the last unmount of a restart is forced, and marks it clean */
+	if (mntflags & MNT_FORCE)
 		flags |= FORCECLOSE;
-	}
 	if ((error = ext2_flushfiles(mp, flags, curthread)) != 0)
 		return (error);
 	ump = VFSTOEXT2(mp);
