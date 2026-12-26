@@ -42,6 +42,7 @@
 #include "opt_syscons.h"
 
 #include <sys/param.h>
+#include <sys/stdarg.h>
 #include <sys/systm.h>
 #include <sys/lock.h>
 #include <sys/mutex.h>
@@ -53,6 +54,7 @@
 #include <sys/kernel.h>
 #include <sys/malloc.h>
 #include <sys/msgbuf.h>
+#include <sys/noel.h>
 #include <sys/namei.h>
 #include <sys/priv.h>
 #include <sys/proc.h>
@@ -106,6 +108,10 @@ int	cons_avail_mask = 0;	/* Bit mask. Each registered low level console
 int cn_mute;
 SYSCTL_INT(_kern, OID_AUTO, consmute, CTLFLAG_RW, &cn_mute, 0,
     "State of the console muting");
+
+int cn_quiet;
+SYSCTL_INT(_kern, OID_AUTO, start_quiet, CTLFLAG_RW, &cn_quiet, 0,
+    "Kernel messages stay off the screen until the login");
 
 static char *consbuf;			/* buffer used by `consmsgbuf' */
 static struct callout conscallout;	/* callout for outputting to constty */
@@ -166,6 +172,7 @@ cninit(void)
 			|RB_SINGLE
 			|RB_VERBOSE
 			|RB_ASKNAME)) == RB_MUTE);
+	noel_start_cons();
 
 	/*
 	 * Bring up the kbd layer just in time for cnprobe.  Console drivers
@@ -518,6 +525,13 @@ cngets(char *cp, size_t size, int visible)
 	}
 }
 
+static bool
+cn_screen(struct consdev *cn)
+{
+
+	return (strncmp(cn->cn_name, "ttyv", 4) == 0);
+}
+
 void
 cnputc(int c)
 {
@@ -539,6 +553,8 @@ cnputc(int c)
 
 	STAILQ_FOREACH(cnd, &cn_devlist, cnd_next) {
 		cn = cnd->cnd_cn;
+		if (cn_quiet && !kdb_active && cn_screen(cn))
+			continue;
 		if (!kdb_active || !(cn->cn_flags & CN_FLAG_NODEBUG)) {
 			if (c == '\n')
 				cn->cn_ops->cn_putc(cn, '\r');
@@ -579,6 +595,8 @@ cnputsn(const char *p, size_t n)
 
 	for (i = 0; i < n; i++)
 		cnputc(p[i]);
+	if (cn_quiet && !kdb_active)
+		noel_start_text(p, n);
 
 	if (unlock_reqd)
 		mtx_unlock_spin(&cnputs_mtx);
@@ -588,6 +606,48 @@ void
 cnputs(const char *p)
 {
 	cnputsn(p, strlen(p));
+}
+
+/* to the screen only, not to serial lines or the log; termcn_cnputc() takes the attribute */
+void
+cnvputs(int attr, const char *p)
+{
+	struct cn_device *cnd;
+	struct consdev *cn;
+	bool unlock_reqd;
+
+	if (cn_mute)
+		return;
+	unlock_reqd = mtx_initialized(&cnputs_mtx) && !mtx_owned(&cnputs_mtx);
+	if (unlock_reqd)
+		mtx_lock_spin(&cnputs_mtx);
+	if (attr != 0)
+		attr = attr << 8 | 1 << 16;
+	for (; *p != '\0'; p++)
+		STAILQ_FOREACH(cnd, &cn_devlist, cnd_next) {
+			cn = cnd->cnd_cn;
+			if (!cn_screen(cn))
+				continue;
+			if (*p == '\n')
+				cn->cn_ops->cn_putc(cn, '\r');
+			cn->cn_ops->cn_putc(cn, attr | (u_char)*p);
+		}
+	if (unlock_reqd)
+		mtx_unlock_spin(&cnputs_mtx);
+}
+
+int
+cnvprintf(int attr, const char *fmt, ...)
+{
+	char buf[200];
+	va_list ap;
+	int n;
+
+	va_start(ap, fmt);
+	n = vsnprintf(buf, sizeof(buf), fmt, ap);
+	va_end(ap);
+	cnvputs(attr, buf);
+	return (n);
 }
 
 static unsigned int consmsgbuf_size = 65536;

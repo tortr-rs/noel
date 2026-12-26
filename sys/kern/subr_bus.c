@@ -42,6 +42,7 @@
 #include <sys/malloc.h>
 #include <sys/module.h>
 #include <sys/mutex.h>
+#include <sys/noel.h>
 #include <sys/priv.h>
 #include <machine/bus.h>
 #include <sys/random.h>
@@ -2603,6 +2604,7 @@ device_attach(device_t dev)
 {
 	uint64_t attachtime;
 	uint16_t attachentropy;
+	const char *prev;
 	int error;
 
 	if (resource_disabled(dev->driver->name, dev->unit)) {
@@ -2627,9 +2629,16 @@ device_attach(device_t dev)
 		device_print_child(dev->parent, dev);
 	attachtime = get_cyclecount();
 	dev->state = DS_ATTACHING;
-	if ((error = DEVICE_ATTACH(dev)) != 0) {
+	prev = noel_attaching;
+	if (curthread == &thread0)
+		noel_attaching = dev->nameunit;
+	error = DEVICE_ATTACH(dev);
+	if (curthread == &thread0)
+		noel_attaching = prev;
+	if (error != 0) {
 		printf("device_attach: %s%d attach returned %d\n",
 		    dev->driver->name, dev->unit, error);
+		noel_start_failed(dev->nameunit, error);
 		BUS_CHILD_DETACHED(dev->parent, dev);
 		if (disable_failed_devs) {
 			/*

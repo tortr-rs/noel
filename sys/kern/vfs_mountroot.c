@@ -51,6 +51,7 @@
 #include <sys/mount.h>
 #include <sys/mutex.h>
 #include <sys/namei.h>
+#include <sys/noel.h>
 #include <sys/priv.h>
 #include <sys/proc.h>
 #include <sys/filedesc.h>
@@ -527,6 +528,7 @@ parse_dir_ask(char **conf)
 	/* Make sure the prompt is visible. */
 	cn_mute_save = cn_mute;
 	cn_mute = 0;
+	noel_start_show("The disk with the system was not found. The messages so far:");
 
 	printf("\nLoader variables:\n");
 	parse_dir_ask_printenv("vfs.root.mountfrom");

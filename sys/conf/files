@@ -3941,6 +3941,8 @@ kern/kern_vnodedumper.c		standard
 kern/kern_xxx.c			standard
 kern/link_elf.c			standard
 kern/linker_if.m		standard
+kern/noel_panic.c		standard
+kern/noel_start.c		standard
 kern/p1003_1b.c			standard
 kern/posix4_mib.c		standard
 kern/serdev_if.m		standard
