@@ -47,7 +47,7 @@ SCRIPTS = {
 # the kernel that runs stays in the menu as noel.old. the new files come in by rename, so links are enough
 n=/boot/noel o=/boot/noel.old mark=/var/db/noel-upgrading
 [ -e $mark ] && exit 0          # an upgrade that was cut short: $n is half new
-v=$(uname -v | tr ' ' '\n' | grep '^noel-n' | tr -d ':')
+v=$(uname -v | tr ' ' '\n' | grep -E '^(noel-)?n[0-9]+-' | tr -d ':')
 if [ -n "$v" ] && grep -qF "$v" $n/kernel; then
 	rm -rf $o.tmp; mkdir -p $o.tmp/wine || exit 1
 	for f in $n/*; do [ -f "$f" ] && { ln "$f" $o.tmp/ || exit 1; }; done
