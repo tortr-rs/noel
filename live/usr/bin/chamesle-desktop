@@ -25,7 +25,8 @@ if [ -n "$r" ]; then
 	trap 'exit 1' INT TERM
 	cp /etc/resolv.conf $r/etc/resolv.conf 2>/dev/null
 fi
-mag update || exit 1
+# /. is this system alone: the lists of those in /compat take minutes, and nothing here is theirs
+MAG_ROOT=${r:-/.} mag update || exit 1
 # the firmware for this machine's screen, not everybody's
 fw=
 for v in $(pciconf -l | awk '/class=0x03/' | sed -n 's/.*vendor=0x\([0-9a-f]*\).*/\1/p' | sort -u); do
