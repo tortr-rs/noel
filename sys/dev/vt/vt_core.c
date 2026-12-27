@@ -45,6 +45,7 @@
 #include <sys/lock.h>
 #include <sys/malloc.h>
 #include <sys/mutex.h>
+#include <sys/noel.h>
 #include <sys/splash.h>
 #include <sys/power.h>
 #include <sys/priv.h>
@@ -623,6 +624,10 @@ vt_window_switch(struct vt_window *vw)
 
 	vd->vd_curwindow = vw;
 	vd->vd_flags |= VDF_INVALID;
+	if (noel_pic) {
+		noel_pic = 0;
+		vd->vd_flags &= ~VDF_SPLASH;
+	}
 	cv_broadcast(&vd->vd_winswitch);
 	VT_UNLOCK(vd);
 
@@ -1937,6 +1942,8 @@ vtterm_cnprobe(struct terminal *tm, struct consdev *cp)
 		if (!vt_splash_cpu)
 			vtterm_splash(vd);
 #endif
+		if (cn_quiet)
+			noel_pic_draw(vd);
 		vd->vd_flags |= VDF_INITIALIZED;
 	}
 }
@@ -2135,7 +2142,8 @@ vtterm_opened(struct terminal *tm, int opened)
 	struct vt_device *vd = vw->vw_device;
 
 	VT_LOCK(vd);
-	vd->vd_flags &= ~VDF_SPLASH;
+	if (!noel_pic)
+		vd->vd_flags &= ~VDF_SPLASH;
 	if (opened)
 		vw->vw_flags |= VWF_OPENED;
 	else {
@@ -2932,6 +2940,7 @@ skip_thunk:
 			break;
 		case KD_GRAPHICS:
 			vw->vw_flags |= VWF_GRAPHICS;
+			noel_pic_end();
 			break;
 		}
 		return (0);
@@ -3362,6 +3371,11 @@ vt_replace_backend(const struct vt_driver *drv, void *softc)
 	if (vd->vd_flags & VDF_SPLASH)
 		vtterm_splash(vd);
 #endif
+	if (noel_pic) {
+		VT_LOCK(vd);
+		noel_pic_draw(vd);
+		VT_UNLOCK(vd);
+	}
 
 	if (vd->vd_flags & VDF_ASYNC) {
 		/* Allow to put chars now. */

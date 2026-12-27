@@ -15,6 +15,14 @@ extern int cn_quiet;		/* kernel messages do not go to the screen */
 void	cnvputs(int, const char *);
 int	cnvprintf(int, const char *, ...) __printflike(2, 3);
 
+extern int noel_pic;		/* the picture of the start is on the screen */
+struct tty;
+struct vt_device;
+void	noel_pic_draw(struct vt_device *);
+void	noel_pic_tick(void);
+void	noel_pic_end(void);
+void	noel_pic_read(struct tty *);
+
 extern const char *noel_attaching;
 
 void	noel_start_cons(void);

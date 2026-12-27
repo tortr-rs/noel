@@ -484,6 +484,8 @@ cngets(char *cp, size_t size, int visible)
 	char *lp, *end;
 	int c;
 
+	if (!kdb_active && !KERNEL_PANICKED())
+		noel_start_show("The start asks for something.");
 	cngrab();
 
 	lp = cp;

@@ -101,6 +101,7 @@ void
 noel_start_show(const char *why)
 {
 
+	noel_pic_end();
 	if (!atomic_cmpset_int(&cn_quiet, 1, 0))
 		return;
 	cn_mute = 0;
@@ -214,21 +215,28 @@ start_timer(void *arg __unused)
 {
 	struct tty *tp;
 	uint64_t t;
-	int s;
+	int n, s;
 
-	for (s = 0; cn_quiet; s++) {
+	for (n = s = 0; cn_quiet || noel_pic; ) {
 		if (start_ticks)
-			pause("start", hz);
+			pause("start", hz / 12);
 		else
 			/* shortcut: without a TSC a hang in a driver shows only its name */
-			for (t = rdtsc(); !start_ticks && (tsc_freq == 0 || rdtsc() - t < tsc_freq);)
+			for (t = rdtsc(); !start_ticks &&
+			    (tsc_freq == 0 || rdtsc() - t < tsc_freq / 12);)
 				kern_yield(PRI_UNCHANGED);
+		if (noel_pic)
+			noel_pic_tick();
+		if (++n < 12)
+			continue;
+		n = 0;
+		s++;
 		if (start_inited) {
 			/* a session on the first screen: the login is there */
 			tp = vt_consdev.vd_windows[0]->vw_terminal->tm_tty;
 			if (tp != NULL && tp->t_session != NULL)
 				cn_quiet = 0;
-			else if (++start_inited > LOGIN_WAIT)
+			if (++start_inited > LOGIN_WAIT)
 				noel_start_show("There is no login yet.");
 		} else if (s >= START_WAIT)
 			noel_start_show("The start takes longer than it should.");
