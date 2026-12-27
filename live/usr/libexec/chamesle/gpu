@@ -1,5 +1,5 @@
 #!/bin/sh
-# load the driver of every display adapter: Intel's, AMD's, or none and the firmware's frame buffer, which X has to be
+# load the driver of every display adapter: Intel's, AMD's, NVIDIA's, or none and the firmware's frame buffer, which X has to be
 # told about
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 conf=/usr/local/etc/X11/xorg.conf.d/20-chamesle-gpu.conf
@@ -12,10 +12,12 @@ pciconf -l | awk '/class=0x03/ { print }' | while read -r l; do
 	8086) kldload -n i915kms;;
 	# amdgpu first; what is too old for it is radeon's
 	1002) kldload -n amdgpu; [ -e /dev/dri/card0 ] || kldload -n radeonkms;;
+	# NVIDIA's own, once chamesle-desktop or mag has put it there; with modeset it makes card0 for Wayland
+	10de) kenv hw.nvidiadrm.modeset=1 >/dev/null; kldload -n nvidia-modeset && kldload -n nvidia-drm;;
 	esac
 done
 found=
-[ -n "$(kldstat | grep -E 'i915kms|amdgpu|radeonkms')" ] && found=1
+[ -n "$(kldstat | grep -E 'i915kms|amdgpu|radeonkms|nvidia-drm')" ] && found=1
 n=0
 while [ -n "$found" ] && [ ! -e /dev/dri/card0 ] && [ $n -lt 5 ]; do sleep 1; n=$((n + 1)); done
 [ -e /dev/dri/card0 ] || plain

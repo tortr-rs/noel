@@ -29,7 +29,7 @@ mag update || exit 1
 # the firmware for this machine's screen, not everybody's
 fw=
 for v in $(pciconf -l | awk '/class=0x03/' | sed -n 's/.*vendor=0x\([0-9a-f]*\).*/\1/p' | sort -u); do
-	case $v in 8086) p=intel;; 1002) p='amd|radeon';; 10de) fw="$fw nvidia-driver"; continue;; *) continue;; esac
+	case $v in 8086) p=intel;; 1002) p='amd|radeon';; 10de) fw="$fw nvidia-driver nvidia-drm-612-kmod"; continue;; *) continue;; esac
 	fw="$fw $(mag info gpu-firmware-kmod | sed -n 's/^  needs: //p' | tr ' ' '\n' | grep -E "^gpu-firmware-($p)-")"
 done
 mag -y $dry install carbine $apps $fw || exit 1
