@@ -13,7 +13,7 @@ the programs of several systems at once, each through a personality of its own:
 They run side by side. A program in /compat/NAME gets that system's libraries, chosen at exec by where it lives, and sees
 the real /, /home, /tmp and /dev like every other one.
 
-Noel's own system calls are 700-702 (chamesle_faraday, chamesle_foobar, chamesle_origin). /dev/fb0 is efifb.
+Noel's own system calls start at 700, chamesle_faraday and chamesle_origin among them. /dev/fb0 is efifb.
 
 Building
 --------
@@ -65,3 +65,9 @@ Layout
     tests/      smoke and bsdpers
 
 The kernel is FreeBSD's license (COPYRIGHT); the Linux drivers built with it stay GPLv2, as separate modules.
+
+Name and logo
+-------------
+
+The code is free to use, change and share under its license. The Chamesle name, the layered C logo and Taupi
+stand for the Chamesle Project: please give your own version its own name and logo.

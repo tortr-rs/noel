@@ -56,6 +56,8 @@
 #define	FUTEX_UNOWNED	0
 
 #define	GET_SHARED(a)	(a->flags & FUTEX_SHARED) ? AUTO_SHARE : THREAD_SHARE
+/* on shared memory the other side may be a native program, in _umtx_op(2) */
+#define	GET_TYPE(a)	((a)->flags & FUTEX_SHARED) ? TYPE_SIMPLE_WAIT : TYPE_FUTEX
 
 static int futex_atomic_op(struct thread *, int, uint32_t *, int *);
 static int handle_futex_death(struct thread *td, struct linux_emuldata *,
@@ -635,10 +637,10 @@ linux_futex_wakeop(struct thread *td, struct linux_futex_args *args)
 	if (args->uaddr == args->uaddr2)
 		return (EINVAL);
 
-	error = futex_key_get(args->uaddr, TYPE_FUTEX, GET_SHARED(args), &key);
+	error = futex_key_get(args->uaddr, GET_TYPE(args), GET_SHARED(args), &key);
 	if (error != 0)
 		return (error);
-	error = futex_key_get(args->uaddr2, TYPE_FUTEX, GET_SHARED(args), &key2);
+	error = futex_key_get(args->uaddr2, GET_TYPE(args), GET_SHARED(args), &key2);
 	if (error != 0) {
 		umtx_key_release(&key);
 		return (error);
@@ -692,10 +694,10 @@ linux_futex_requeue(struct thread *td, struct linux_futex_args *args)
 	if (nrwake < 0 || nrrequeue < 0)
 		return (EINVAL);
 
-	error = futex_key_get(args->uaddr, TYPE_FUTEX, GET_SHARED(args), &key);
+	error = futex_key_get(args->uaddr, GET_TYPE(args), GET_SHARED(args), &key);
 	if (error != 0)
 		return (error);
-	error = futex_key_get(args->uaddr2, TYPE_FUTEX, GET_SHARED(args), &key2);
+	error = futex_key_get(args->uaddr2, GET_TYPE(args), GET_SHARED(args), &key2);
 	if (error != 0) {
 		umtx_key_release(&key);
 		return (error);
@@ -728,7 +730,7 @@ linux_futex_wake(struct thread *td, struct linux_futex_args *args)
 	if (args->val3 == 0)
 		return (EINVAL);
 
-	error = futex_key_get(args->uaddr, TYPE_FUTEX, GET_SHARED(args), &key);
+	error = futex_key_get(args->uaddr, GET_TYPE(args), GET_SHARED(args), &key);
 	if (error != 0)
 		return (error);
 	umtxq_lock(&key);
@@ -750,7 +752,7 @@ linux_futex_wait(struct thread *td, struct linux_futex_args *args)
 		error = EINVAL;
 
 	uq = td->td_umtxq;
-	error = futex_key_get(args->uaddr, TYPE_FUTEX, GET_SHARED(args),
+	error = futex_key_get(args->uaddr, GET_TYPE(args), GET_SHARED(args),
 	    &uq->uq_key);
 	if (error != 0)
 		return (error);

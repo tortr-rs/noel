@@ -1,4 +1,3 @@
-curl ca_root_nss          # what mag fetches with
 oksh                      # the shell
 wifi-firmware-kmod
-e2fsprogs-core            # ext4: mke2fs for the installer, e2fsck at boot
+openntpd                  # the clock, OpenBSD's

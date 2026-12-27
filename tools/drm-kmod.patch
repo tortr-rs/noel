@@ -1,0 +1,19 @@
+diff --git a/drivers/gpu/drm/i915/gem/i915_gem_shrinker.c b/drivers/gpu/drm/i915/gem/i915_gem_shrinker.c
+index 96f5a0d..25c5976 100644
+--- a/drivers/gpu/drm/i915/gem/i915_gem_shrinker.c
++++ b/drivers/gpu/drm/i915/gem/i915_gem_shrinker.c
+@@ -34,6 +34,14 @@ static bool can_release_pages(struct drm_i915_gem_object *obj)
+ 	 * discard the contents (because the user has marked them as being
+ 	 * purgeable) or if we can move their contents out to swap.
+ 	 */
++#ifdef __FreeBSD__
++	/*
++	 * linuxkpi takes a mapped page out of the shmem object, so it would
++	 * come back as zeros.
++	 */
++	if (!RB_EMPTY_ROOT(&obj->mmo.offsets))
++		return obj->mm.madv == I915_MADV_DONTNEED;
++#endif
+ 	return swap_available() || obj->mm.madv == I915_MADV_DONTNEED;
+ }
+ 
