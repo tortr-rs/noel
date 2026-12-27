@@ -17,7 +17,7 @@ if [ ! -e "$t/sys" ]; then
 	for f in "$fbsd"/*; do ln -sfn "$f" "$t/${f##*/}"; done
 	ln -sfn "$w/sys" "$t/sys"
 fi
-[ -e "$k/Makefile" ] || (cd "$w/sys/amd64/conf" && config -d "$k" NOEL-HOST)
+cmp -s "$w/sys/conf/files" "$k/files" || (cd "$w/sys/amd64/conf" && config -d "$k" NOEL-HOST && cp "$w/sys/conf/files" "$k/files")
 quiet() { "$@" >"$obj/kernel.log" 2>&1 || { grep -E 'error:|\*\*\*' "$obj/kernel.log" | head >&2; exit 1; }; }
 (cd "$k" && quiet nice make -j"$j" kernel)
 mkdir -p "$obj/modules-clean"
