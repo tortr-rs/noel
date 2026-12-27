@@ -60,6 +60,7 @@
 #include <sys/lock.h>
 #include <sys/msan.h>
 #include <sys/mutex.h>
+#include <sys/noel.h>
 #include <sys/resourcevar.h>
 #include <sys/signalvar.h>
 #include <sys/smp.h>
@@ -1030,6 +1031,7 @@ trap_fatal(struct trapframe *frame, vm_offset_t eva)
 	u_int type;
 
 	type = frame->tf_trapno;
+	noel_trap(type, frame->tf_rip, eva);
 	trap_diag(frame, eva, "\nFatal");
 #ifdef KDB
 	if (debugger_on_trap) {

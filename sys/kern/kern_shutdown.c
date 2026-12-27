@@ -63,6 +63,7 @@
 #include <sys/malloc.h>
 #include <sys/mbuf.h>
 #include <sys/mount.h>
+#include <sys/noel.h>
 #include <sys/priv.h>
 #include <sys/proc.h>
 #include <sys/reboot.h>
@@ -515,8 +516,10 @@ kern_reboot(int howto)
 	EVENTHANDLER_INVOKE(shutdown_post_sync, howto);
 	BOOTTRACE("shutdown post sync complete");
 
-	if ((howto & (RB_HALT|RB_DUMP)) == RB_DUMP && !cold && !dumping) 
-		doadump(TRUE);
+	if ((howto & (RB_HALT|RB_DUMP)) == RB_DUMP && !cold && !dumping) {
+		noel_panic_dump(-1);
+		noel_panic_dump(doadump(TRUE));
+	}
 
 	/* Now that we're going to really halt the system... */
 	BOOTTRACE("shutdown final begin");
@@ -673,6 +676,8 @@ shutdown_panic(void *junk, int howto)
 					panic_reboot_wait_time);
 				for (loop = panic_reboot_wait_time * 10;
 				     loop > 0; --loop) {
+					if (loop % 10 == 0)
+						noel_panic_wait(loop / 10);
 					DELAY(1000 * 100); /* 1/10th second */
 					/* Did user type a key? */
 					if (cncheckc() != -1)
@@ -686,6 +691,7 @@ shutdown_panic(void *junk, int howto)
 		}
 		printf("--> Press a key on the console to reboot,\n");
 		printf("--> or switch off the system now.\n");
+		noel_panic_wait(-1);
 		cngetc();
 	}
 }
@@ -945,7 +951,9 @@ vpanic(const char *fmt, va_list ap)
 		panicstr = buf;
 		cngrab();
 		printf("panic: %s\n", buf);
+		noel_panic(buf);
 	} else {
+		cn_quiet = 0;
 		printf("panic: ");
 		vprintf(fmt, ap);
 		printf("\n");

@@ -65,6 +65,7 @@
 #include <sys/loginclass.h>
 #include <sys/malloc.h>
 #include <sys/mount.h>
+#include <sys/noel.h>
 #include <sys/mutex.h>
 #include <sys/proc.h>
 #include <sys/racct.h>
@@ -744,6 +745,7 @@ start_init(void *dummy)
 	p = td->td_proc;
 
 	vfs_mountroot();
+	noel_start_root();
 
 	/* Wipe GELI passphrase from the environment. */
 	kern_unsetenv("kern.geom.eli.passphrase");
@@ -798,6 +800,7 @@ start_init(void *dummy)
 		KASSERT(error != 0,
 		    ("kern_execve returned success, not EJUSTRETURN"));
 		if (error == EJUSTRETURN) {
+			noel_start_done();
 			exec_cleanup(td, oldvmspace);
 			free(free_init_path, M_TEMP);
 			TSEXIT();

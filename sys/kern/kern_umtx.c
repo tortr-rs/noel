@@ -1364,6 +1364,7 @@ do_wait(struct thread *td, void *addr, u_long id,
 		return (error);
 
 	umtxq_lock(&uq->uq_key);
+	uq->uq_bitset = ~0u;	/* a Linux program may wake us */
 	umtxq_insert(uq);
 	umtxq_unlock(&uq->uq_key);
 	if (compat32 == 0) {

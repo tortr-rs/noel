@@ -50,6 +50,7 @@
 #include <sys/malloc.h>
 #include <sys/mount.h>
 #include <sys/poll.h>
+#include <sys/noel.h>
 #include <sys/priv.h>
 #include <sys/proc.h>
 #include <sys/serial.h>
@@ -523,6 +524,8 @@ ttydev_read(struct cdev *dev, struct uio *uio, int ioflag)
 	struct tty *tp = dev->si_drv1;
 	int error;
 
+	if (noel_pic)
+		noel_pic_read(tp);
 	error = ttydev_enter(tp);
 	if (error)
 		goto done;

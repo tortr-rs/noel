@@ -59,6 +59,7 @@
 #include <sys/ktr.h>
 #include <sys/lock.h>
 #include <sys/mutex.h>
+#include <sys/noel.h>
 #include <sys/resourcevar.h>
 #include <sys/signalvar.h>
 #include <sys/syscall.h>
@@ -891,6 +892,7 @@ trap_fatal(struct trapframe *frame, vm_offset_t eva)
 
 	code = frame->tf_err;
 	type = frame->tf_trapno;
+	noel_trap(type, frame->tf_eip, eva);
 	sdtossd(&gdt[IDXSEL(frame->tf_cs & 0xffff)].sd, &softseg);
 
 	printf("\n\nFatal trap %d: %s while in %s mode\n", type, trap_msg(type),
