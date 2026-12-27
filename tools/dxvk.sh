@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # DXVK and VKD3D-Proton for Noel's Wine, from source with clang: tools/dxvk.sh. their own releases are made with GCC and
 # have its libstdc++ and libgcc inside. here it is LLVM's libc++ and compiler-rt, from llvm-mingw's libraries
 # needs meson, ninja, git, glslang (GLSLANG is its directory) and the LLVM 19 packages; into $NOEL_OBJ/dxvk/clang

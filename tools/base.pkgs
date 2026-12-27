@@ -1,15 +1,3 @@
 oksh                      # the shell
 wifi-firmware-kmod
 openntpd                  # the clock, OpenBSD's
-# GNU: the commands and the shell; tools/gnu.sh gives them their names
-coreutils
-gnugrep
-gsed
-findutils
-diffutils
-gtar
-gawk
-bash
-patch
-gzip
-gmake

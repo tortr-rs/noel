@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # run once at boot, before every other service
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 [ -s /etc/hostname ] && hostname "$(cat /etc/hostname)"
@@ -11,7 +13,7 @@ for m in linux_common linux linux64 fusefs snd_driver ntsync cuse acpi_video acp
 	kldload -nq $m 2>/dev/null
 done
 # where a Linux program from outside /compat finds its libraries
-for f in linux arch gentoo alpine; do
+for f in linux parabola arch gentoo alpine; do
 	[ -d /compat/$f/usr/lib ] && { sysctl compat.linux.emul_path=/compat/$f >/dev/null; break; }
 done
 # users in video and operator get the screen, sound and sticks

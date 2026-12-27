@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # chamesle-desktop [full|carbine]: Carbine, with or without the apps; with no word, what the installer was asked for.
 #   -n  only says how much that is
 # CHAMESLE_ROOT is the system it goes into, the installer's; without it, this one.
@@ -11,6 +13,7 @@ dry=
 [ -n "$dry" ] || [ "$(id -u)" = 0 ] || { echo "chamesle-desktop: needs root (doas chamesle-desktop)" >&2; exit 1; }
 want=${1:-$(sed -n 's/^desktop=//p' $conf 2>/dev/null)}
 user=$(sed -n 's/^user=//p' $conf 2>/dev/null)
+closed=" $(sed -n 's/^closed=//p' $conf 2>/dev/null) "	# what was said yes to
 case $want in
 full) apps=$(sed 's/#.*//' ${CHAMESLE_SHARE:-$r/usr/share/chamesle}/desktop.pkgs) || exit 1;;
 carbine) apps=;;
@@ -27,10 +30,13 @@ if [ -n "$r" ]; then
 fi
 # /. is this system alone: the lists of those in /compat take minutes, and nothing here is theirs
 MAG_ROOT=${r:-/.} mag update || exit 1
-# the firmware for this machine's screen, not everybody's
+# the firmware for this machine's screen, not everybody's. it is closed: only what the installer got a yes for
 fw=
+yes() { case $closed in *" $1 "*) return 0;; esac; return 1; }
+! yes bluetooth || fw="iwmbt-firmware rtlbt-firmware"
 for v in $(pciconf -l | awk '/class=0x03/' | sed -n 's/.*vendor=0x\([0-9a-f]*\).*/\1/p' | sort -u); do
-	case $v in 8086) p=intel;; 1002) p='amd|radeon';; 10de) fw="$fw nvidia-driver nvidia-drm-612-kmod"; continue;; *) continue;; esac
+	case $v in 8086) yes gpu || continue; p=intel;; 1002) yes gpu || continue; p='amd|radeon';;
+	10de) ! yes nvidia || fw="$fw nvidia-driver nvidia-drm-612-kmod"; continue;; *) continue;; esac
 	fw="$fw $(mag info gpu-firmware-kmod | sed -n 's/^  needs: //p' | tr ' ' '\n' | grep -E "^gpu-firmware-($p)-")"
 done
 mag -y $dry install carbine $apps $fw || exit 1

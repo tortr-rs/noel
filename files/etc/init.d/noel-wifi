@@ -1,4 +1,6 @@
 #!/sbin/openrc-run
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # Wi-Fi: wlan0 on the card (iwlwifi0 for Intel 8265 and AX211, iwm0...), wpa_supplicant with
 # /etc/wpa_supplicant.conf (WPA2 and WPA3), dhclient on it
 description="Wi-Fi with wpa_supplicant"

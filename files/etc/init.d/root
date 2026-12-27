@@ -1,4 +1,6 @@
 #!/sbin/openrc-run
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # Noel's root: the kernel mounts it; remounting it read-write is noelctl's (Linux's mount cannot remount UFS)
 description="the root read-write"
 

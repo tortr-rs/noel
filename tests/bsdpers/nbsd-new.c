@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026 The Chamesle Project */
 /*
  * NetBSD calls rescue does not reach: posix_spawn, epoll, memfd_create.
  * raw syscalls, no libc; built with NetBSD's ident note so Noel brands it.

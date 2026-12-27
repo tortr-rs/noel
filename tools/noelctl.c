@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026 The Chamesle Project */
 /*
  * noelctl: what Chamesle on Noel needs and the Linux tools cannot do there.
  *   noelctl gpt DISK ESPMB	a new GPT: ESP (efiboot), then freebsd-ufs

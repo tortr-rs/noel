@@ -1,4 +1,6 @@
 #!/sbin/openrc-run
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # Ethernet: dhclient on each Ethernet interface (FreeBSD's), in the background so the boot does not wait for a cable
 description="DHCP on the Ethernet interfaces"
 

@@ -1,7 +1,9 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # Chamesle's root for the live stick and the installer, made natively on FreeBSD or Noel, as root:
 #   tools/liveroot.sh base      our libc, rifle, mag (init too) and FreeBSD's hardware tools
-#   tools/liveroot.sh pkgs      the packages of tools/base.pkgs and window.pkgs, and screens' firmware, by mag
+#   tools/liveroot.sh pkgs      the packages of tools/base.pkgs, gnu.pkgs and window.pkgs, by mag
 #   tools/liveroot.sh system    the kernel with its Wine and graphics drivers, live/ and the installer's window
 #   tools/liveroot.sh image     the stick: chamesle-VERSION-amd64.img, for UEFI and BIOS
 # LIVE is the root, HOST where FreeBSD's binaries and libraries come from.
@@ -26,7 +28,7 @@ base() {
 	    sbin/devd sbin/devmatch sbin/devfs sbin/mount sbin/umount sbin/mount_msdosfs sbin/mount_nullfs sbin/mdconfig sbin/gpart sbin/newfs \
 	    sbin/newfs_msdos sbin/fsck sbin/fsck_ffs sbin/fsck_msdosfs sbin/zfs sbin/zpool sbin/swapon sbin/dmesg sbin/ping \
 	    sbin/pfctl sbin/ldconfig bin/ps bin/kenv usr/bin/login usr/bin/su usr/bin/passwd usr/bin/top \
-	    usr/bin/tar usr/bin/awk usr/bin/less usr/bin/vi usr/bin/procstat usr/bin/netstat usr/bin/lockf usr/sbin/pw usr/sbin/arp \
+	    usr/bin/bsdtar usr/bin/xz usr/bin/bzip2 usr/bin/less usr/bin/vi usr/bin/procstat usr/bin/netstat usr/bin/lockf usr/sbin/pw usr/sbin/arp \
 	    usr/sbin/kbdcontrol usr/sbin/vidcontrol \
 	    usr/sbin/moused usr/sbin/powerd usr/sbin/sshd usr/sbin/pciconf usr/sbin/efibootmgr \
 	    usr/sbin/kldxref usr/sbin/devctl usr/sbin/makefs usr/libexec/getty usr/bin/bsddialog sbin/geom sbin/swapctl usr/sbin/diskinfo sbin/bsdlabel \
@@ -39,9 +41,11 @@ base() {
 		mkdir -p $r/${f%/*}
 		cp -p $h/$f $r/$f
 	done
+	for a in unxz xzcat; do ln -sf xz $r/usr/bin/$a; done
+	for a in bunzip2 bzcat; do ln -sf bzip2 $r/usr/bin/$a; done
 	for d in lib usr/lib; do
 		# not LLVM's own, which only a compiler or debugger wants
-		(cd $h/$d && find . -maxdepth 1 \( -name '*.so.[0-9]*' -o -name libomp.so -o -name 'pam_*.so*' \) ! -name 'libprivatecl*' ! -name 'libprivatell*' | tar cf - -T -) | tar xpf - --no-fflags -C $r/$d
+		(cd $h/$d && find . -maxdepth 1 \( -name '*.so.[0-9]*' -o -name libomp.so -o -name 'pam_*.so*' \) ! -name 'libprivatecl*' ! -name 'libprivatell*' | bsdtar cf - -T -) | bsdtar xpf - --no-fflags -C $r/$d
 	done
 	cp -Rp $h/lib/geom $r/lib/
 	chflags -R 0 $r/bin $r/sbin $r/lib $r/libexec $r/usr/bin $r/usr/sbin $r/usr/lib $r/usr/libexec
@@ -106,9 +110,7 @@ pkgs() {
 	mount -t devfs devfs $r/dev 2>/dev/null || :
 	trap 'umount $r/dev' EXIT
 	env MAG_ROOT=$r $own/mag/mag update
-	# Intel's, AMD's and Radeon's screens, the installer draws on them
-	fw=$(env MAG_ROOT=$r $own/mag/mag info gpu-firmware-kmod | sed -n 's/^  needs: //p' | tr ' ' '\n' | grep -E '^gpu-firmware-(intel|amd|radeon)-')
-	env MAG_ROOT=$r $own/mag/mag -y install $(cd $here/tools && sed 's/#.*//' base.pkgs window.pkgs) $fw
+	env MAG_ROOT=$r $own/mag/mag -y install $(cd $here/tools && sed 's/#.*//' base.pkgs gnu.pkgs window.pkgs)
 }
 
 system() {
@@ -152,16 +154,14 @@ system() {
 	mhome=$(echo "$home" | sed 's,/,?1,g'); msame=$(echo "$same" | sed 's,/,?1,g')	# as Microsoft's names spell it
 	chmod u+w $r/boot/noel/wine.tar $r/boot/noel/*.ko $r/boot/noel/kernel
 	LC_ALL=C perl -pi -e "s{\\Q$home\\E}{$same}g; s{\\Q$mhome\\E}{$msame}g" $r/boot/noel/wine.tar $r/boot/noel/*.ko $r/boot/noel/kernel
+	sh $here/tools/closed.sh $r
 	kldxref $r/boot/noel
-	[ -d $r/boot/modules ] && kldxref $r/boot/modules
 	cat >$r/boot/loader.conf <<F
 kernel="noel"
 loader_logo="chamesle"
 loader_brand="chamesle"
-loader_menu_title="Chamesle $v"
+loader_menu_title="Chamesle GNU/Noel $v"
 autoboot_delay="3"
-cpu_microcode_load="YES"
-cpu_microcode_name="/boot/firmware/intel-ucode.bin"
 hw.psm.synaptics_support="1"
 hw.psm.trackpoint_support="1"
 kern.geom.label.disk_ident.enable="0"
@@ -180,6 +180,20 @@ loader_entry_1="Install in text mode|chamesle.installer=text"
 loader_entry_2="Console|chamesle.installer=console"
 F
 	cp -R $here/live/. $r/
+	# which firmware the hardware here wants: FreeBSD's tables, mag to install it
+	f=${FREEBSD_SRC:-$src/freebsd-src}/usr.sbin/fwget
+	mkdir -p $r/usr/libexec/fwget; cp $f/pci/pci* $f/usb/usb* $r/usr/libexec/fwget/
+	sed 's/^pkg install -qy /mag -y install /; 1s,.*,#!/bin/sh,' $f/fwget.sh >$r/usr/sbin/fwget; chmod 755 $r/usr/sbin/fwget
+	l=$r/usr/share/licenses/chamesle; mkdir -p $l
+	install -m 444 $here/COPYING $l/GPL-3.0.txt; install -m 444 $own/c/LICENSE $l/LGPL-3.0.txt
+	cat >$l/README <<F
+Chamesle GNU/Noel $v. Copyright (c) 2026 The Chamesle Project.
+mag, rifle, Carbine, the installer and Chamesle's scripts: GPL 3 or later. The C library: LGPL 3 or later.
+Their source: https://github.com/tortr-rs and https://git.chamesle.org
+The kernel: ../noel. Barrel's engine and the compositor's libraries: MIT, in carbine.txt here.
+Packages bring theirs into /usr/local/share/licenses.
+F
+	for f in term/LICENSE swc/LICENSE wld/COPYING; do printf '%s\n\n' "$f"; cat $own/desktop/$f; echo; done >$l/carbine.txt
 	mkdir -p $r/usr/share/licenses/noel; install -m 444 $here/COPYRIGHT $r/usr/share/licenses/noel/COPYRIGHT
 	ln -sf ../usr/libexec/chamesle/shutdown $r/sbin/shutdown
 	for a in reboot halt poweroff; do printf '#!/bin/sh\nexec /usr/bin/svc %s\n' $a >$r/sbin/$a; chmod 755 $r/sbin/$a; done
@@ -195,13 +209,12 @@ F
 	mv $r/etc/dinit.d/getty-ttyv0 $r/etc/dinit.d/getty-ttyv0.login; mv $r/etc/dinit.d/getty-ttyv0.live $r/etc/dinit.d/getty-ttyv0
 	mv $r/etc/motd $r/etc/motd.login; mv $r/etc/motd.live $r/etc/motd
 	# who logs in gets joey as the editor, until their ~/.profile says something else
-	sed -i '' 's/:setenv=BLOCKSIZE=K:/:setenv=BLOCKSIZE=K,EDITOR=joey,VISUAL=joey:/' $r/etc/login.conf
+	perl -pi -e 's/:setenv=BLOCKSIZE=K:/:setenv=BLOCKSIZE=K,EDITOR=joey,VISUAL=joey:/' $r/etc/login.conf
 	grep -q '^installer:' $r/etc/gettytab || echo 'installer:al=root:lo=/usr/libexec/chamesle/installer-session:tc=Pc:' >>$r/etc/gettytab
 	carbine
 	mkdir -p $r/etc/skel $r/home
 	chown -R root:wheel $r/etc $r/boot $r/usr/libexec $r/usr/bin $r/compat 2>/dev/null
 	chmod 4555 $r/usr/bin/doas; for f in login su passwd; do chmod 4555 $r/usr/bin/$f; done
-	python3.12 -I $here/tools/nognu.py $r $obj/wine.tar || exit 1
 	rm -rf $r/etc/hostid $r/var/cache/mag/index.old
 }
 

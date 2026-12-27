@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # Build the GPU modules for Noel (amd64) into $obj/gpu:
 #   drm-kmod (6.12-lts): dmabuf, ttm, drm, i915kms        ~/src/drm-kmod
 #   NVIDIA's FreeBSD driver: nvidia, nvidia-modeset, nvidia-drm

@@ -6,12 +6,13 @@
      |     \______/   |
   ___/_/_/_________\_\_\___
 
-Welcome to Chamesle.
+Welcome to Chamesle GNU/Noel.
 
   doas mag update            get the package lists
   mag search WORD            look for something
   doas mag install NAME      install it
   svc status                 what runs
+  fwget -n                   closed firmware the hardware here wants; doas fwget installs it
 
 No desktop yet? "doas chamesle-desktop full" gets Carbine with its programs, "carbine" for it alone.
 

@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # loads the drivers of what is there: at boot with no word, from devd with the event of a device nobody claimed
 PATH=${CHAMESLE_PATH:+$CHAMESLE_PATH:}/usr/bin:/bin:/usr/sbin:/sbin
 [ "$(kenv -q boot_safe)" = YES ] && exit 0
@@ -8,10 +10,14 @@ else
 	sysctl hw.bus.devctl_nomatch_enabled=1 >/dev/null
 	list=$(devmatch | sort -u)
 fi
+# on the stick these wait until somebody says yes to the closed firmware they cannot work without
+ask=
+[ "$(kenv -q chamesle.live)" = YES ] && [ ! -e ${ALLOWED:-/var/run/closed.wifi} ] && ask=1
 for m in $list; do
 	m=${m%.ko}
 	# the screen's drivers are the gpu service's to choose, which knows about safe graphics
 	case $m in i915kms|amdgpu|radeonkms|nvidia*) continue;; esac
+	[ -z "$ask" ] || case $m in if_iwm*|if_iwx*|if_iwlwifi*|if_rtw*|if_run*|if_rsu*|if_otus*|if_mtw*) continue;; esac
 	case " $(kenv -q devmatch_blocklist) " in *" $m "*) continue;; esac
 	kldload -n "$m" || echo "devmatch: could not load $m" >&2
 done

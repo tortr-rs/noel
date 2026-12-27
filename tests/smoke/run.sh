@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # Boot Noel in QEMU with tests/smoke/init.c as PID 1 and check its output.
 # Needs ./build.sh (kernel, host tools) and stand/efi built first.
 set -e

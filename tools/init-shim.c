@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026 The Chamesle Project */
 /*
  * For check images: PID 1 with the console on 0, 1 and 2, then exec
  * mag as init, still PID 1, so whatever it says early is seen.

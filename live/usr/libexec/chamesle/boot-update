@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # boot-update: the mag-boot of /boot to where this machine starts it from, after an upgrade brought a new one.
 # only over an older mag-boot, on the disks / is on; other systems' files and the firmware's list stay as they are.
 # the new one is written beside the old, read back and only then takes its place, and the old one stays and starts:

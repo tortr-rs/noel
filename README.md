@@ -1,7 +1,7 @@
 Noel
 ====
 
-The kernel of Chamesle. It started from FreeBSD's sys/ (stable/15, see UPSTREAM) and runs
+The kernel of [Chamesle GNU/Noel](https://chamesle.org), and what makes a whole system of it with GNU's tools. It started from FreeBSD's sys/ (stable/15, see UPSTREAM) and runs
 the programs of several systems at once, natively, except Windows', which run with Wine:
 
 - FreeBSD's: FreeBSD 15's binaries and packages, and c.h's FreeBSD ABI
@@ -32,7 +32,7 @@ in DIR with SRCTOP, MAKESYSPATH and SYSDIR pointing at a FreeBSD tree whose sys/
 the same with sys/i386/conf/NOEL and MACHINE=i386, CC="cc --target=i386-unknown-freebsd15.0".
 
     tools/release.sh     Chamesle's release, on FreeBSD or Noel, as root: tools/liveroot.sh makes the root (our libc
-                         under every libc name, rifle, mag as init, FreeBSD's tools for the hardware,
+                         under every libc name, GNU's commands and Bash, rifle, mag as init, FreeBSD's tools for the hardware,
                          live/ over it) and from it the stick, chamesle-VERSION-amd64.img, for UEFI and BIOS,
                          and Chamesle's own packages, the desktop (Carbine) among them
     tools/mkimg.sh       the older bootable image: mag-boot, the kernel and its modules, Chamesle's root
@@ -72,10 +72,22 @@ Layout
     files/      OpenRC services for Noel: noel-fs, noel-modules, noel-net, noel-wifi, noel-pf, noel-keymap
     tests/      smoke and bsdpers; tools/umtx tests threads and futexes of every system in a VM
 
-The kernel is FreeBSD's license (COPYRIGHT); the Linux drivers built with it stay GPLv2, as separate modules.
+Closed software
+---------------
+
+Firmware and drivers without source are packages of their own (tools/closed.sh, noel-firmware). The stick carries the
+firmware for Wi-Fi where the kernel does not look; the installer says which hardware wants something closed, what is missing
+without it, and takes it into use or puts it on the disk only after a yes.
+
+Licence
+-------
+
+live/, tools/, files/ and tests/ are GPL 3 or later, in [COPYING](COPYING), Copyright (c) 2026 The Chamesle Project. A patch has
+the licence of what it patches: tools/wine.patch Wine's, tools/drm-kmod.patch the drivers'. The kernel, sys/, stays under
+FreeBSD's licence (COPYRIGHT) and the notices in its files; the Linux drivers built with it are separate modules, with their own.
 
 Name and logo
 -------------
 
-The code is free to use, change and share under its license. The Chamesle name, the layered C logo and Taupi
+The code is free to use, change and share under its licence. The Chamesle name, the layered C logo and Taupi
 stand for the Chamesle Project: please give your own version its own name and logo.

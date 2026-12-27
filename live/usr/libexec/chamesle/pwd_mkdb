@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # pwd_mkdb [-Cip] [-d dir] [-s n] [-u user] file: FreeBSD's makes databases, our libc reads /etc/master.passwd and
 # /etc/passwd themselves, so this checks the file, puts it in place and writes passwd from it
 d=/etc check=

@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # Build Noel on a Linux host with FreeBSD's tools/build/make.py.
 #   ./build.sh [amd64|i386] [make targets...]   default: amd64 buildkernel
 # FREEBSD_SRC: full FreeBSD tree, only for the host tools (bmake, config...).

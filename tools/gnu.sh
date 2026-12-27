@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # gnu.sh ROOT: GNU's commands under their own names. FreeBSD's packages put a g before them; what GNU does not have
 # stays rifle's (net, doas, faraday, joey, pgrep, free, ...)
 set -eu

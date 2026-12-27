@@ -1,4 +1,6 @@
 #!/sbin/openrc-run
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # Noel's file systems for Linux programs: /proc and /sys (devfs is the kernel's own, on /dev)
 description="linprocfs on /proc, linsysfs on /sys"
 

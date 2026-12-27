@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # isoroot.sh ISO: unpack the Chamesle live ISO's root (LiveOS/rootfs.sfs) into $obj/isoroot/root for mkimg.sh
 set -e
 obj=${NOEL_OBJ:-$HOME/obj-noel}

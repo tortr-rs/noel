@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # boot Noel in QEMU with bsdpers.ko and run real OpenBSD and NetBSD binaries.
 #   tests/bsdpers/run.sh OBSD_DIR NBSD_DIR		ARCH=i386: the 32-bit kernel, by BIOS
 # OBSD_DIR holds bin/ from OpenBSD's base set, NBSD_DIR rescue/ from NetBSD's.

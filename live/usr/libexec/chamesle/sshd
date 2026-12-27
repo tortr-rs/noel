@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # sshd, with keys of this machine's own made the first time
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 [ -s /etc/ssh/ssh_host_ed25519_key ] || ssh-keygen -A || exit 1

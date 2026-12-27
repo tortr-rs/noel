@@ -1,4 +1,6 @@
 #!/sbin/openrc-run
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # Noel's kernel will not mount a dirty UFS root read-write: there is nothing for a boot fsck to do
 description="file system checks (Noel: the kernel's)"
 

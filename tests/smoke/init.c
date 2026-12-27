@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026 The Chamesle Project */
 /*
  * Noel smoke test: runs as PID 1 in QEMU, checks the kernel, powers off.
  * Raw syscalls, no libc. Never run it on a real machine.

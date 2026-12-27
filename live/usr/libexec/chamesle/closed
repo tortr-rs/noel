@@ -1,0 +1,82 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# closed list         the hardware here that wants software whose makers keep the source closed, a line each:
+#                     id, what it is, what is without it, the packages, by tabs
+# closed use ID...    on the stick: takes it into use now
+# closed put DIR ID...  the stick's packages of these into the system in DIR
+# nothing of it is used or installed that nobody said yes to. the stick keeps its own in $c, where the kernel does not look
+PATH=${CHAMESLE_PATH:+$CHAMESLE_PATH:}/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
+c=${CLOSED:-/usr/share/chamesle/closed}
+devd=${DEVD:-/etc/devd}
+tab='	'
+
+wifi() {
+	echo "$fw" | grep -E '^wifi-firmware-(iwlwifi|rtw88|rtw89|mt7601u)-'	# those Noel has the drivers of
+	# cards fwget does not know by number, by the driver devmatch wants
+	for m in $(devmatch 2>/dev/null | sort -u); do
+		case $m in
+		if_iwm*|if_iwx*|if_iwlwifi*) f=iwlwifi;; if_rtw88*) f=rtw88;; if_rtw89*) f=rtw89;; if_mtw*) f=mt7601u;;
+		if_run*|if_rsu*|if_otus*|if_rtwn*) echo noel-firmware; continue;; *) continue;;
+		esac
+		echo "$fw" | grep -q "^wifi-firmware-$f-" || (cd $c/var/lib/mag 2>/dev/null && ls -d wifi-firmware-$f-* 2>/dev/null)
+	done
+	sysctl -n net.wlan.devices 2>/dev/null | tr ' ' '\n' | grep -qE '^(iwn|wpi|iwi|ipw|mwl|ral|rtwn|run|rsu)[0-9]' && echo noel-firmware
+}
+
+bluetooth() {
+	usbconfig dump_device_desc dump_curr_config_desc 2>/dev/null | awk '
+		function tell() { if (v != "") print v, p, b }
+		/^ugen/ { tell(); v = p = ""; b = 0 }
+		$1 == "idVendor" { v = $3 } $1 == "idProduct" { p = $3 } $1 == "bInterfaceClass" && $3 ~ /e0$/ { b = 1 }
+		END { tell() }' | while read -r v p b; do
+		[ $b = 1 ] || continue
+		if [ $v = 0x8087 ]; then ! grep -q "$p" $devd/iwmbtfw.conf || echo iwmbt-firmware
+		elif [ $v = 0x0bda ] || grep -A1 "\"$v\"" $devd/rtlbtfw.conf 2>/dev/null | grep -q "$p"; then echo rtlbt-firmware; fi
+	done
+}
+
+list() {
+	fw=$(fwget -nq pci usb 2>/dev/null)
+	say() { [ -z "$4" ] || printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$(echo "$4" | sort -u | xargs)"; }
+	say wifi "Wi-Fi firmware" "Wi-Fi will not work without it; a cable will." "$(wifi)"
+	gpu=$(pciconf -l | sed -n 's/.*class=0x03.*vendor=0x\([0-9a-f]*\).*/\1/p' | sort -u)
+	case $gpu in *8086*) say gpu "Intel graphics firmware" "The screen works without it; 3D and video may not." "$(echo "$fw" | grep '^gpu-firmware-intel')";; esac
+	case $gpu in *1002*) say gpu "AMD graphics firmware" "Without it the picture is simpler and slower, with no 3D." "gpu-firmware-amd";; esac
+	case $gpu in *10de*) say nvidia "NVIDIA’s graphics driver" "Without it the picture is simpler and slower, with no 3D." "nvidia-driver nvidia-drm-612-kmod";; esac
+	say bluetooth "Bluetooth firmware" "Bluetooth will not work without it." "$(bluetooth)"
+	case $(sysctl -n hw.model) in *Intel*) [ ! -f $c/boot/firmware/intel-ucode.bin ] ||
+		say cpu "Intel’s corrections for the processor" "Without them it keeps those in the computer’s own firmware." noel-firmware;; esac
+}
+
+# the packages of these ids that the stick has
+stick() {
+	list | while IFS="$tab" read -r id a b p; do
+		case " $* " in *" $id "*) ;; *) continue;; esac
+		for x in $p; do [ ! -f $c/var/lib/mag/$x/files ] || echo $x; done
+	done | sort -u
+}
+
+copy() {	# TO PACKAGE...
+	to=$1; shift
+	for p; do
+		while IFS= read -r f; do
+			mkdir -p "$to/${f%/*}" && cp -p "$c/$f" "$to/$f" || return 1
+		done <$c/var/lib/mag/$p/files
+	done
+	[ ! -d $to/boot/modules ] || kldxref $to/boot/modules
+}
+
+case $1 in
+list)	list;;
+use)	shift; copy "${ROOT:-}" $(stick "$@") || exit 1
+	case " $* " in *" wifi "*)
+		: >${ALLOWED:-/var/run/closed.wifi}
+		${DEVMATCH:-/usr/libexec/chamesle/devmatch}
+		svc restart net >/dev/null;;
+	esac;;
+put)	m=$2; shift 2; p=$(stick "$@")
+	copy "$m" $p || exit 1
+	for x in $p; do mkdir -p $m/var/lib/mag && cp -Rp $c/var/lib/mag/$x $m/var/lib/mag/ || exit 1; done
+	case " $* " in *" cpu "*) printf 'cpu_microcode_load="YES"\ncpu_microcode_name="/boot/firmware/intel-ucode.bin"\n' >>$m/boot/loader.conf;; esac;;
+*)	echo "usage: closed list | use ID... | put DIR ID..." >&2; exit 1;;
+esac

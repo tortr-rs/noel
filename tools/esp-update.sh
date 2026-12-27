@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # Stage an update of a Chamesle stick on its ESP, without writing it whole:
 #   tools/esp-update.sh ESP-MOUNTPOINT ESP-PARTUUID
 # The next boot runs tools/esp-update.c as init with the ESP as root: it puts

@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026 The Chamesle Project */
 /* cc -I../sys/dev/usb/input test-xgip.c && ./a.out : what an Xbox pad says */
 #include <assert.h>
 #include <stdbool.h>

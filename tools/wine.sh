@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # wine for noel, wow64, into $obj/wine-install. run by ./build.sh amd64 wine
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd)

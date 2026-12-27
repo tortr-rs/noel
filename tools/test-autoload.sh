@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # tools/test-autoload.sh: what loads a driver by itself. devmatch's real matching against the modules' own tables, and
 # live/usr/libexec/chamesle/devmatch with a stand-in kldload; nothing is loaded. MODDIRS says where the modules are.
 here=$(cd "$(dirname "$0")/.." && pwd)

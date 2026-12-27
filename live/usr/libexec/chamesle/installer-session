@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # the stick's first console, as getty's login: the graphical installer, the text one where that cannot be
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin HOME=/root LANG=${LANG:-C.UTF-8}
 export TERM=xterm XDG_RUNTIME_DIR=${INSTALLER_RUN:-/var/run/installer} WLD_DRM_DUMB=1

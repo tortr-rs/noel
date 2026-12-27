@@ -1,11 +1,14 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # chamesle-install: puts Chamesle on a whole disk from the live stick: GPT, an ESP and a BIOS boot partition with
 # mag-boot, swap and a root on UFS, ZFS or ext4, the live system copied without what is only the stick's, then the
 # keyboard, time zone, host name and user you chose, and the desktop from the network. The Wi-Fi networks joined on the
 # stick come along.
 #
 # The engine of the text questions here and of carbine-install's window:
-#   chamesle-install list keyboards|disks|filesystems|zones|desktops|network
+#   chamesle-install list keyboards|disks|filesystems|zones|desktops|network|closed
+#   chamesle-install use ID     takes closed firmware for this hardware into use on the stick
 #   chamesle-install run        answers on stdin, key=value, then a dot; events on stdout
 #   chamesle-install restart
 PATH=${CHAMESLE_PATH:+$CHAMESLE_PATH:}/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
@@ -14,6 +17,7 @@ log=${INSTALL_LOG:-/var/log/chamesle-install.log}
 m=${INSTALL_MNT:-/mnt}
 zi=${ZONEINFO:-/usr/share/zoneinfo}
 boot=${INSTALL_BOOT:-/boot}
+closedsh=${INSTALL_CLOSED:-/usr/libexec/chamesle/closed}
 tty=${INSTALL_TTY:-/dev/tty}
 tab='	'
 [ "$(id -u)" = 0 ] || { echo "chamesle-install: needs root (doas chamesle-install)" >&2; exit 1; }
@@ -76,6 +80,9 @@ filesystems() {
 	printf 'zfs\tZFS\tSnapshots, checksums and compression; 2 GB of memory or more.\n'
 	! command -v mke2fs >/dev/null || printf 'ext4\text4\tLinux writes it too; no journal, slower to start.\n'
 }
+
+# software whose makers keep the source closed, that hardware here wants: closed's own words
+closed() { $closedsh list; }
 
 zones() {
 	echo UTC
@@ -162,14 +169,14 @@ engine() {
 	erased= pool=
 	: >$log || { echo "error Cannot write $log."; exit 1; }
 	exec >>$log 2>&1
-	km= disk= fs= zone= name= user= pass= host= desk= end=
+	km= disk= fs= zone= name= user= pass= host= desk= shut= end=
 	while IFS= read -r l; do
 		[ "$l" != . ] || { end=1; break; }
 		case $l in *=*) ;; *) fail "An answer is not key=value.";; esac
 		v=${l#*=}
 		case ${l%%=*} in
 		keyboard) km=$v;; disk) disk=$v;; fs) fs=$v;; zone) zone=$v;; name) name=$v;; user) user=$v;;
-		password) pass=$v;; host) host=$v;; desktop) desk=$v;;
+		password) pass=$v;; host) host=$v;; desktop) desk=$v;; closed) shut=$v;;
 		*) fail "An answer has a name the installer does not know.";;
 		esac
 	done
@@ -190,6 +197,10 @@ E
 	[ -n "$pass" ] || fail "The password is empty."
 	case $host in ''|-*|*[!a-zA-Z0-9-]*) fail "The computer's name can have letters, digits and dashes.";; esac
 	case $desk in full|carbine|none) ;; *) fail "That desktop is not known.";; esac
+	if [ -n "$shut" ]; then
+		ids=" $(closed | cut -f1 | xargs) "
+		for x in $shut; do case $ids in *" $x "*) ;; *) fail "No hardware here needs that closed software.";; esac; done
+	fi
 	list=$(disks) || fail "Chamesle cannot tell which disk it runs from, so it will not write to any."
 	bytes=$(printf '%s\n' "$list" | awk -F'\t' -v d="$disk" '$1 == d { print $2 }')
 	[ -n "$disk" ] && [ -n "$bytes" ] || fail "That disk is not one that can be installed on."
@@ -280,6 +291,11 @@ F
 	rm -f "${m:?}"/usr/libexec/chamesle/installer-session
 	[ ! -f $m/usr/share/chamesle/stick.files ] ||
 		while IFS= read -r f; do rm -f "${m:?}/${f:?}"; done <$m/usr/share/chamesle/stick.files
+	# closed software only as far as somebody said yes, whatever the stick itself uses
+	k=$m/usr/share/chamesle/closed
+	[ ! -d $k ] || (cd $k && find . -type f) | while IFS= read -r f; do rm -f "${m:?}/${f:?}"; done
+	rm -rf "${m:?}/usr/share/chamesle/closed"
+	[ -z "$shut" ] || $closedsh put $m $shut || fail "The closed firmware could not be copied."
 	printf '%s\n' "$pass" | pw -R $m useradd "$user" -c "$name" -m -k /etc/skel -s /usr/local/bin/oksh -G wheel,operator,video -h 0 || fail "The user could not be made."
 	{
 		printf 'export XKB_DEFAULT_LAYOUT=%s XKB_DEFAULT_VARIANT=%s' "$xl" "$xv"
@@ -287,7 +303,7 @@ F
 		echo
 	} >$m/home/$user/.profile
 	chown "$(stat -c %u:%g $m/home/$user 2>/dev/null || stat -f %u:%g $m/home/$user)" $m/home/$user/.profile
-	printf 'desktop=%s\nuser=%s\n' "$desk" "$user" >$m/etc/chamesle-desktop
+	printf 'desktop=%s\nuser=%s\nclosed=%s\n' "$desk" "$user" "$shut" >$m/etc/chamesle-desktop
 	# root has no password on the stick; on a disk it has none that works, and doas is the way in
 	pw -R $m usermod root -h - || fail
 
@@ -323,7 +339,7 @@ pick() {
 
 ask() {
 	d --title "Welcome" --yes-label "Continue" --no-label "Leave" --yesno \
-		"This installs Chamesle $(cat /etc/chamesle-version 2>/dev/null) on this computer.\n\nIt takes a whole disk, and EVERYTHING on that disk is erased. Another system on the same disk is not kept.\n\nNothing is touched until you say so at the end." 0 0 || out
+		"This installs Chamesle GNU/Noel $(cat /etc/chamesle-version 2>/dev/null) on this computer.\n\nIt takes a whole disk, and EVERYTHING on that disk is erased. Another system on the same disk is not kept.\n\nNothing is touched until you say so at the end." 0 0 || out
 	km=$(keyboards | awk -F'\t' '{ print $1 "\t" $2 }' | pick "Keyboard" "" us) || out
 	list=$(disks) || { d --msgbox "Chamesle cannot tell which disk it runs from, so it will not write to any." 0 0; out; }
 	[ -n "$list" ] || { d --msgbox "There is no disk to install on." 0 0; out; }
@@ -331,6 +347,17 @@ ask() {
 		pick "Disk" "Everything on it will be erased." "") || out
 	bytes=$(printf '%s\n' "$list" | awk -F'\t' -v d="$disk" '$1 == d { print $2 }')
 	[ "$bytes" -ge 6000000000 ] || { d --msgbox "$disk is too small: Chamesle needs 6 GB." 0 0; out; }
+
+	shut=
+	list=$(closed)
+	while IFS="$tab" read -r id n w p <&4; do
+		[ -n "$id" ] || continue
+		d --title "Closed software" --default-no --yesno "This computer has hardware that wants software whose maker keeps the source closed:\n\n$n\n\n$w\n\nUse it, here and on the disk?" 0 0 <$tty || continue
+		shut="$shut${shut:+ }$id"
+		[ "$id" != wifi ] || "$0" use wifi >/dev/null 2>&1 || d --msgbox "The Wi-Fi firmware could not be taken into use. A cable works." 0 0
+	done 4<<E
+$list
+E
 
 	d --infobox "Looking what the desktop takes" 3 50
 	sizes=$(desktops)
@@ -373,9 +400,9 @@ ask() {
 	host=$(echo "$host" | tr -cd 'a-zA-Z0-9-'); host=${host:-chamesle}
 
 	d --title "Install?" --yes-label "Erase $disk and install" --no-label "Leave" --default-no --yesno \
-		"Disk:       $disk, ERASED\nFiles on:   $fs\nDesktop:    $desk\nUser:       $user\nComputer:   $host\nTime zone:  $zone\nKeyboard:   $km" 0 0 || out
+		"Disk:       $disk, ERASED\nClosed:     ${shut:-nothing}\nFiles on:   $fs\nDesktop:    $desk\nUser:       $user\nComputer:   $host\nTime zone:  $zone\nKeyboard:   $km" 0 0 || out
 
-	{ printf '%s\n' "keyboard=$km" "disk=$disk" "fs=$fs" "zone=$zone" "name=$name" "user=$user" "password=$pass" "host=$host" "desktop=$desk" .; } |
+	{ printf '%s\n' "keyboard=$km" "disk=$disk" "fs=$fs" "zone=$zone" "name=$name" "user=$user" "password=$pass" "host=$host" "desktop=$desk" "closed=$shut" .; } |
 	"$0" run | {
 		t= w= ok=
 		while IFS= read -r l; do
@@ -401,10 +428,11 @@ ask() {
 case $1 in
 '')	ask;;
 list)	case $2 in
-	keyboards|disks|filesystems|zones|desktops|network) $2;;
-	*) echo "usage: chamesle-install list keyboards|disks|filesystems|zones|desktops|network" >&2; exit 1;;
+	keyboards|disks|filesystems|zones|desktops|network|closed) $2;;
+	*) echo "usage: chamesle-install list keyboards|disks|filesystems|zones|desktops|network|closed" >&2; exit 1;;
 	esac;;
+use)	exec $closedsh "$@";;
 run)	engine;;
 restart) exec svc reboot;;
-*)	echo "usage: chamesle-install [list WHAT | run | restart]" >&2; exit 1;;
+*)	echo "usage: chamesle-install [list WHAT | use ID | run | restart]" >&2; exit 1;;
 esac

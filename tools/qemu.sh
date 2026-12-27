@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # Boot chamesle.img in QEMU (OVMF): the serial console on stdout, the
 # screen into screen.ppm when the check says so, and the check's results.
 #   tools/qemu.sh [IMG]      INTERACTIVE=1: a window, no checks

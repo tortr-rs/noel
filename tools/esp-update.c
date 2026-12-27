@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026 The Chamesle Project */
 /*
  * Update a Chamesle stick without writing it whole: Noel boots with the ESP
  * as its root and this as init. It mounts the UFS root, copies the files

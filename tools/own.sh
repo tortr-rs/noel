@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # the C library, rifle, mag and Carbine as committed, built in $NOEL_OBJ/own: tools/own.sh
 set -e
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin

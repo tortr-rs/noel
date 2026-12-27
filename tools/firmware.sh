@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # Firmware for the laptops Chamesle runs on, into $obj/firmware (Noel loads
 # /boot/firmware/NAME as it is). Taken from this machine's linux-firmware:
 #   MSI Thin 15: AX211 Wi-Fi (so-a0-gf-a0), Raptor Lake-P graphics (adlp, tgl huc)

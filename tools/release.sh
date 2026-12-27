@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # the release, as root: tools/release.sh [--keep]
 # from nothing, except the packages mag downloaded before; --keep: only our own parts new, over the root of last time
 set -e
@@ -7,7 +9,7 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 obj=${NOEL_OBJ:-$(dirname "$(dirname "$here")")/obj-noel}
 r=${LIVE:-$obj/live}
 repo=${REPO:-$obj/repo}
-me=$(stat -f %Su "$here")
+me=$(ls -ld "$here" | awk '{ print $3 }')
 key=${KEY:-$(eval echo "~$me")/.chamesle-keys/chamesle-20261118.rsa}
 steps="base pkgs system"; [ "$1" = --keep ] && steps=system
 mount | grep -q " on $r/" && { echo "release: something is mounted in $r" >&2; exit 1; }

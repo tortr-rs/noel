@@ -1,4 +1,6 @@
 #!/usr/bin/env python3.12
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 """Chamesle's base as mag packages, from a finished root (tools/liveroot.sh system).
 
     mkpkgs.py all ROOT REPO KEY      prepare, pack, register: what the image build runs, as root
@@ -22,13 +24,17 @@ DESC = {
     'noel': 'the kernel, its modules and graphics drivers',
     'noel-wine': "Noel's Wine, for Windows programs",
     'chamesle-libc': 'the C library and dynamic linker',
-    'rifle': 'the system utils: the shell and the everyday tools',
+    'rifle': 'the system utils: net, doas, faraday, joey and more, beside GNU\'s commands',
     'mag': 'the system management: packages, and winchester, the init and services',
     'chamesle-tools': "FreeBSD's tools for the hardware, and its libraries",
-    'chamesle-base': "Chamesle's services, settings and loader files",
+    'noel-firmware': "firmware and drivers whose makers keep the source closed",
+    'chamesle-base': "Chamesle's services, settings and loader files, and GNU's commands under their own names",
     'carbine': 'the desktop',
 }
-DEPS = {'chamesle-base': [n for n in DESC if n not in ('chamesle-base', 'carbine')],
+# the names of rifle's and FreeBSD's tools that are GNU's now are chamesle-base's: it comes first, and what the other two
+# let go of is there already. at no moment is there no sh
+DEPS = {'chamesle-base': ['noel', 'noel-wine', 'chamesle-libc', 'mag'] + sorted(l.split('#')[0].strip() for l in open(os.path.join(os.path.dirname(__file__), 'gnu.pkgs')) if l.split('#')[0].strip()),
+        'rifle': ['chamesle-base'], 'chamesle-tools': ['chamesle-base'],
         'carbine': [l.split('#')[0].strip() for l in open(os.path.join(os.path.dirname(__file__), 'carbine.pkgs'))
                     if l.split('#')[0].strip()]}
 
@@ -37,11 +43,11 @@ OWN = '''etc/master.passwd etc/passwd etc/pwd.db etc/spwd.db etc/group etc/hostn
 etc/motd etc/motd.* etc/fstab etc/keymap etc/localtime etc/resolv.conf etc/wpa_supplicant.conf etc/winchester/enabled/*
 etc/dinit.d/getty-ttyv0 etc/dinit.d/getty-ttyv0.* etc/ssh/ssh_host_* boot/loader.conf boot/efi/* boot/modules/* boot/noel.old/*
 boot/noel/wine/* var/* dev/* proc/* run/* tmp/* mnt/* home/* root/* compat/* *.mag-new *.new usr/local/lib/* usr/local/share/*
-usr/local/bin/* usr/local/sbin/*'''.split()
+usr/local/bin/* usr/local/sbin/* usr/share/chamesle/closed/*'''.split()
 
 LIBC = {'lib/libc-chamesle.so', 'lib/libc.so.7', 'lib/libsys.so.7', 'lib/libthr.so.3', 'lib/libm.so.5', 'libexec/ld-elf.so.1'}
 MAG = {'usr/bin/mag', 'usr/bin/svc', 'usr/bin/winchester', 'sbin/init', 'usr/sbin/service'}
-BASE = '''etc/* boot/* usr/local/etc/* usr/libexec/chamesle/* usr/bin/chamesle-* usr/share/chamesle/* sbin/shutdown
+BASE = '''etc/* boot/* usr/local/etc/* usr/libexec/chamesle/* usr/bin/chamesle-* usr/share/chamesle/* usr/share/licenses/chamesle/* sbin/shutdown
 sbin/reboot sbin/halt sbin/poweroff'''.split()
 
 SCRIPTS = {
@@ -56,8 +62,12 @@ if [ -n "$v" ] && grep -qF "$v" $n/kernel; then
 	for f in $n/*; do [ -f "$f" ] && { ln "$f" $o.tmp/ || exit 1; }; done
 	rm -rf $o; mv $o.tmp $o || exit 1
 fi
+# what has no source is the package noel-firmware now. a system that had it here keeps it
+mkdir -p /boot/modules
+for f in CLOSED; do [ ! -f $n/$f ] || [ -e /boot/modules/$f ] || cp -p $n/$f /boot/modules/ || exit 1; done
+kldxref /boot/modules 2>/dev/null
 mkdir -p /var/db; : >$mark; sync
-''',
+'''.replace('CLOSED', ' '.join(open(os.path.join(os.path.dirname(__file__), 'closed.mods')).read().split())),
         'post-upgrade': r'''#!/bin/sh
 touch /boot/noel/linker.hints     # as new as the modules it lists, or the kernel warns of each
 sync; rm -f /var/db/noel-upgrading
@@ -67,7 +77,13 @@ sync; rm -f /var/db/noel-upgrading
 echo ":: the new kernel runs after a restart; the old one is noel.old in the menu"
 '''},
     'chamesle-base': {
+        'pre-upgrade': r'''#!/bin/sh
+u=/boot/firmware/intel-ucode.bin        # it was in this package once: who has it keeps it
+[ ! -f $u ] || ln -f $u $u.kept
+''',
         'post-upgrade': r'''#!/bin/sh
+u=/boot/firmware/intel-ucode.bin
+[ ! -f $u.kept ] || { [ -f $u ] || mv $u.kept $u; rm -f $u.kept; }
 # a system in /compat that is new since the last upgrade. one the user took out stays out
 t=/usr/share/chamesle/compat seen=/var/db/chamesle-compat
 for d in $t/*; do
@@ -105,11 +121,13 @@ def owner(root, p):
     if p in LIBC: return 'chamesle-libc'
     if p in MAG: return 'mag'
     f = f'{root}/{p}'
+    if p == 'bin/sh' or (os.path.islink(f) and os.readlink(f).startswith('/usr/local/bin/')): return 'chamesle-base'
     if p in ('usr/bin/rifle', 'usr/bin/doas') or (os.path.islink(f) and os.path.basename(os.readlink(f)) == 'rifle'): return 'rifle'
     return 'chamesle-base' if match(p, BASE) else 'chamesle-tools'
 
 
 def rootof(root, name):
+    if name == 'noel-firmware': return f'{root}/usr/share/chamesle/closed'
     """where a package's files are: carbine's are not on the stick, tools/liveroot.sh puts them beside the root"""
     return os.environ.get('CARBINE_ROOT', os.path.join(os.path.dirname(os.path.abspath(root)), 'carbine-root')) if name == 'carbine' else root
 
@@ -119,6 +137,10 @@ def files(root):
     r, others = {n: [] for n in DESC}, taken(root)
     c, l = rootof(root, 'carbine'), f'{root}/usr/share/chamesle/stick.files'
     r['carbine'] = [os.path.relpath(f'{d}/{f}', c) for d, ds, fs in os.walk(c) for f in fs + [x for x in ds if os.path.islink(f'{d}/{x}')]]
+    c = rootof(root, 'noel-firmware')
+    theirs = taken(c)
+    r['noel-firmware'] = [p for d in ('modules', 'firmware') for d, _, fs in os.walk(f'{c}/boot/{d}') for f in fs
+                          if (p := os.path.relpath(f'{d}/{f}', c)) not in theirs and f != 'linker.hints']
     if os.path.exists(l): others.update(open(l).read().splitlines())      # the window's, part of carbine
     for d, ds, fs in os.walk(root, onerror=lambda e: fail(e)):
         rel = os.path.relpath(d, root)
@@ -294,9 +316,9 @@ def register(root, repo):
     del own['carbine']      # in the repo, not on the stick
     for n, paths in own.items():
         if n not in have: fail(n, 'is not in', repo)
-        if have[n].get('c') != digest(root, n, paths): fail(f"{n}: the root's files are not the package's, pack first")
+        if have[n].get('c') != digest(rootof(root, n), n, paths): fail(f"{n}: the root's files are not the package's, pack first")
     for n, paths in own.items():
-        d = f'{root}/var/lib/mag/{n}'
+        d = f'{rootof(root, n)}/var/lib/mag/{n}'
         shutil.rmtree(d, ignore_errors=True)
         put(f'{d}/version', have[n]['V'] + '\n')
         put(f'{d}/files', ''.join(p + '\n' for p in sorted(paths)))

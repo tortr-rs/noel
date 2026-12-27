@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # Pack chamesle.img: GPT, an ESP with mag-boot, and a UFS root: Chamesle's
 # live ISO root with the Noel kernel in place of Linux's.
 #   tools/isoroot.sh chamesle.iso; tools/fbsdbase.sh; tools/mkimg.sh [OUT.img]

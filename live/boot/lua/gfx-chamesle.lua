@@ -1,3 +1,5 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- Copyright (c) 2026 The Chamesle Project
 -- Chamesle's C, and no brand above the menu: its title says it
 return {
 	brand = {

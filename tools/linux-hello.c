@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026 The Chamesle Project */
 /*
  * A static Linux program for the image: Linux's syscall numbers, and the
  * GNU ABI note by which Noel's Linuxulator knows it. Proves linux64 works.

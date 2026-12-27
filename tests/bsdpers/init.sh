@@ -1,4 +1,6 @@
 #!/rescue/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # PID 1 for tests/bsdpers/run.sh. never on a real machine.
 PATH=/rescue; export PATH
 exec </dev/console >/dev/console 2>&1

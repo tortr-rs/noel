@@ -1,4 +1,6 @@
 #!/sbin/openrc-run
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # the console keymap, vt's (/usr/share/vt/keymaps), from /etc/conf.d/keymap
 description="console keymap"
 

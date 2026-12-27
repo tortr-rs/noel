@@ -15,5 +15,3 @@ xfce4-taskmanager
 simple-scan
 cups                      # printing
 cups-filters
-iwmbt-firmware            # Bluetooth
-rtlbt-firmware

@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # fbsdbase.sh: FreeBSD 15's own programs for what Chamesle cannot do on Noel with Linux's: ifconfig,
 # wpa_supplicant, dhclient, route, arp, pfctl, kbdcontrol, pwd_mkdb, with ld-elf.so.1 and every library they
 # need (by DT_NEEDED), and vt's keymaps. from the release's base.txz, checked against its MANIFEST; staged in

@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # the Windows folder a new user starts with, made once here so a first .exe does not wait for wineboot:
 #   tools/wine-prefix.sh WINE      WINE has bin, lib and share; it goes into WINE/share/wine/prefix
 # Wine's own files in it are only listed, "new" copies them from lib/wine

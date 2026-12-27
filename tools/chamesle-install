@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # chamesle-install: Chamesle's installer, on Noel. the same questions in dialog boxes; it takes a whole disk, gives
 # it a GPT (the ESP and the UFS root, noelroot), copies this stick's ESP and root onto it, then sets up the new root
 # with what you chose and makes the UEFI entry. noelctl (native) does the GPT, the mounts and the entry. the copy

@@ -1,4 +1,6 @@
 #!/sbin/openrc-run
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
 # kernel modules by kldload: the GPU and Wi-Fi drivers of /etc/conf.d/noel-modules
 description="load Noel's kernel modules"
 

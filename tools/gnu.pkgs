@@ -1,0 +1,12 @@
+# GNU: the commands and the shell; tools/gnu.sh gives them their names, chamesle-base depends on them
+coreutils
+gnugrep
+gsed
+findutils
+diffutils
+gtar
+gawk
+bash
+patch
+gzip
+gmake
