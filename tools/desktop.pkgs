@@ -1,0 +1,17 @@
+# Carbine's programs, for people who want none of this they are packages like any other: mag remove
+firefox
+thunderbird               # mail and calendar
+libreoffice
+evince                    # PDF
+ristretto                 # pictures
+audacious-gtk3            # music
+mpv                       # video
+featherpad                # the notepad
+emacs-wayland             # the code editor
+galculator
+xfce4-taskmanager
+simple-scan
+cups                      # printing
+cups-filters
+iwmbt-firmware            # Bluetooth
+rtlbt-firmware
