@@ -2,9 +2,9 @@ Noel
 ====
 
 The kernel of Chamesle. It started from FreeBSD's sys/ (stable/15, see UPSTREAM) and runs
-the programs of several systems at once, each through a personality of its own:
+the programs of several systems at once, natively, except Windows', which run with Wine:
 
-- FreeBSD's, natively: FreeBSD 15's binaries and packages, and c.h's FreeBSD ABI
+- FreeBSD's: FreeBSD 15's binaries and packages, and c.h's FreeBSD ABI
 - Linux's: linux64, linprocfs and linsysfs, built in
 - OpenBSD's, NetBSD's and DragonFly's: bsdpers.ko, below
 - Windows .exe files, 32 and 64-bit: imgact_pe runs them with Noel's own Wine, wine.tar beside the kernel, which the kernel mounts
@@ -42,11 +42,11 @@ the same with sys/i386/conf/NOEL and MACHINE=i386, CC="cc --target=i386-unknown-
 OpenBSD, NetBSD and DragonFly
 -----------------------------
 
-sys/compat/bsdpers builds bsdpers.ko: an OpenBSD personality and a NetBSD one, amd64 and i386, and a
+sys/compat/bsdpers builds bsdpers.ko, in the kernel, with nothing in between: an OpenBSD personality and a NetBSD one, amd64 and i386, and a
 DragonFly one. A binary is picked by the vendor in its ELF note. Their syscall numbers are their own,
 openbsd_syscall.h and netbsd_syscall.h copied from their trees; the calls whose structures or flags differ
 (stat, dirent, statfs/statvfs, kevent, siginfo, sigaction, open/mmap/socket flags, sysctl names, 64-bit time_t
-on i386) are translated. Signals come with their own frames: OpenBSD's sigcontext and trampoline, NetBSD's
+on i386) have code of their own. Signals come with their own frames: OpenBSD's sigcontext and trampoline, NetBSD's
 ucontext through the trampoline libc gives __sigaction_sigtramp. Threads are __tfork and futex on OpenBSD,
 _lwp_create, _lwp_park/unpark and _lwp_ctl on NetBSD. NetBSD's posix_spawn, epoll, memfd_create and semtimedop
 are there too.
