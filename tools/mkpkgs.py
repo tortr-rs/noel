@@ -26,8 +26,11 @@ DESC = {
     'mag': 'the system management: packages, and winchester, the init and services',
     'chamesle-tools': "FreeBSD's tools for the hardware, and its libraries",
     'chamesle-base': "Chamesle's services, settings and loader files",
+    'carbine': 'the desktop',
 }
-DEPS = {'chamesle-base': [n for n in DESC if n != 'chamesle-base']}
+DEPS = {'chamesle-base': [n for n in DESC if n not in ('chamesle-base', 'carbine')],
+        'carbine': [l.split('#')[0].strip() for l in open(os.path.join(os.path.dirname(__file__), 'carbine.pkgs'))
+                    if l.split('#')[0].strip()]}
 
 # the machine's own: made by the installer, the user or a running system. no package has them
 OWN = '''etc/master.passwd etc/passwd etc/pwd.db etc/spwd.db etc/group etc/hostname etc/hostid etc/machine-id etc/hosts
@@ -109,6 +112,9 @@ def owner(root, p):
 def files(root):
     """{package: [path]}, every file of the base in exactly one"""
     r, others = {n: [] for n in DESC}, taken(root)
+    l = f'{root}/usr/share/chamesle/carbine.files'        # tools/liveroot.sh wrote it
+    r['carbine'] = open(l).read().splitlines() if os.path.exists(l) else []
+    others.update(r['carbine'])
     for d, ds, fs in os.walk(root, onerror=lambda e: fail(e)):
         rel = os.path.relpath(d, root)
         rel = '' if rel == '.' else rel + '/'

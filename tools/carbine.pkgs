@@ -1,0 +1,35 @@
+# what Carbine links to and runs
+cairo
+pango
+gdk-pixbuf2
+glib
+harfbuzz
+librsvg2-rust
+libxkbcommon
+wayland
+libdrm
+pixman
+libinput
+libudev-devd
+libXcursor
+libxcb
+xcb-util-wm
+fontconfig
+freetype2
+jpeg-turbo
+gettext-runtime
+xwayland
+xkeyboard-config
+dbus
+mako
+shared-mime-info
+xdg-utils
+hicolor-icon-theme
+adwaita-icon-theme          # the cursors too
+oxygen-icons                # behind Crystal Remix
+gofont-ttf
+geist-sans
+noto-basic                  # other scripts
+audacious-plugins-gtk3      # or audacious plays nothing
+# AMD's and Intel's graphics
+gpu-firmware-kmod
