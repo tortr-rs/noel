@@ -1,0 +1,6 @@
+# Bluetooth PINs and keys: Settings enables it
+type = process
+command = /usr/sbin/hcsecd -d -f /etc/bluetooth/hcsecd.conf
+after = system
+restart = true
+restart-delay = 2

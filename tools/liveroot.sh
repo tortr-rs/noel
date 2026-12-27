@@ -1,8 +1,8 @@
 #!/bin/sh
 # Chamesle's root for the live stick and the installer, made natively on FreeBSD or Noel, as root:
 #   tools/liveroot.sh base      our libc, rifle, mag (init too) and FreeBSD's hardware tools
-#   tools/liveroot.sh pkgs      the few packages of tools/base.pkgs, by mag
-#   tools/liveroot.sh system    the kernel with its Wine and graphics drivers, live/ over it all
+#   tools/liveroot.sh pkgs      the packages of tools/base.pkgs, carbine.pkgs and desktop.pkgs, by mag
+#   tools/liveroot.sh system    the kernel with its Wine and graphics drivers, live/ and Carbine over it all
 #   tools/liveroot.sh image     the stick: chamesle-VERSION-amd64.img, for UEFI and BIOS
 # LIVE is the root, HOST where FreeBSD's binaries and libraries come from.
 set -e
@@ -32,7 +32,9 @@ base() {
 	    usr/sbin/kldxref usr/sbin/devctl usr/sbin/makefs usr/libexec/getty usr/bin/bsddialog sbin/geom sbin/swapctl usr/sbin/diskinfo sbin/bsdlabel \
 	    sbin/tunefs usr/sbin/mixer usr/bin/ssh usr/bin/scp usr/bin/sftp usr/bin/ssh-keygen usr/bin/ssh-agent usr/bin/ssh-add \
 	    usr/libexec/sshd-session usr/libexec/sshd-auth usr/libexec/sftp-server \
-	    sbin/mount_fusefs sbin/mount_cd9660 usr/sbin/acpiconf usr/sbin/usbconfig; do
+	    sbin/mount_fusefs sbin/mount_cd9660 usr/sbin/acpiconf usr/sbin/usbconfig usr/bin/backlight \
+	    usr/sbin/ngctl usr/sbin/hccontrol usr/sbin/hcsecd usr/sbin/bthidd usr/sbin/bthidcontrol \
+	    usr/sbin/iwmbtfw usr/sbin/rtlbtfw; do
 		[ -e $h/$f ] || { echo "liveroot: no $f" >&2; continue; }
 		mkdir -p $r/${f%/*}
 		cp -p $h/$f $r/$f
@@ -76,7 +78,20 @@ base() {
 	cp $f/sbin/devfs/devfs.rules $r/etc/defaults/
 	for p in $f/lib/libpam/pam.d/*; do case ${p##*/} in Makefile*|convert.pl|README*) ;; *) cp $p $r/etc/pam.d/;; esac; done
 	cp $f/crypto/openssl/apps/openssl.cnf $r/etc/ssl/ 2>/dev/null || :
+	# Bluetooth: FreeBSD's script and configuration, for devd and Settings
+	b=$f/usr.sbin/bluetooth
+	mkdir -p $r/etc/rc.d $r/etc/devd $r/etc/bluetooth
+	cp $f/libexec/rc/rc.subr $r/etc/
+	cp $f/libexec/rc/rc.d/bluetooth $r/etc/rc.d/
+	cp $f/libexec/rc/rc.conf $b/hccontrol/bluetooth.device.conf $r/etc/defaults/
+	cp $b/iwmbtfw/iwmbtfw.conf $b/rtlbtfw/rtlbtfw.conf $r/etc/devd/
+	# our service(8) has no quietstart or quietstop
+	sed 's,service bluetooth quiet,/etc/rc.d/bluetooth quiet,' $f/sbin/devd/bluetooth.conf >$r/etc/devd/bluetooth.conf
+	# the comments only: the samples have made-up devices, and a PIN for anybody
+	grep '^#' $b/hcsecd/hcsecd.conf >$r/etc/bluetooth/hcsecd.conf
+	echo '# what Settings pairs comes here' >$r/etc/bluetooth/bthidd.conf
 	find $r/etc -type f -exec chmod 644 {} +	# a source tree's modes are its owner's
+	chmod 755 $r/etc/rc.d/bluetooth
 	for d in misc zoneinfo vt syscons certs; do [ -d $h/usr/share/$d ] && cp -Rp $h/usr/share/$d $r/usr/share/; done
 	# the accounts of a new system, not of the machine that builds it: FreeBSD's own from its source tree
 	for f in master.passwd group; do cp ${FREEBSD_SRC:-$src/freebsd-src}/etc/$f $r/etc/$f; done
@@ -89,7 +104,7 @@ pkgs() {
 	mount -t devfs devfs $r/dev 2>/dev/null || :
 	trap 'umount $r/dev' EXIT
 	env MAG_ROOT=$r $own/mag/mag update
-	env MAG_ROOT=$r $own/mag/mag -y install $(sed 's/#.*//' $here/tools/base.pkgs)
+	env MAG_ROOT=$r $own/mag/mag -y install $(cd $here/tools && sed 's/#.*//' base.pkgs carbine.pkgs desktop.pkgs)
 }
 
 system() {
@@ -153,7 +168,7 @@ F
 	ln -sf ../usr/libexec/chamesle/shutdown $r/sbin/shutdown
 	for a in reboot halt poweroff; do printf '#!/bin/sh\nexec /usr/bin/svc %s\n' $a >$r/sbin/$a; chmod 755 $r/sbin/$a; done
 	install -o root -m 4555 $own/rifle/rifle $r/usr/bin/doas
-	printf 'permit persist :wheel\npermit nopass :wheel as root cmd chamesle-wifi\n' >$r/etc/doas.conf
+	printf 'permit persist :wheel\npermit nopass :wheel as root cmd chamesle-wifi\npermit nopass :wheel as root cmd wifictl\n' >$r/etc/doas.conf
 	chmod 600 $r/etc/doas.conf
 	cp $here/live/etc/os-release $r/usr/local/etc/os-release
 	ln -sf /usr/share/zoneinfo/UTC $r/etc/localtime
@@ -166,11 +181,32 @@ F
 	# who logs in gets joey as the editor, until their ~/.profile says something else
 	sed -i '' 's/:setenv=BLOCKSIZE=K:/:setenv=BLOCKSIZE=K,EDITOR=joey,VISUAL=joey:/' $r/etc/login.conf
 	grep -q '^al.Pc:' $r/etc/gettytab || printf 'al.Pc:\\\n\t:al=root:tc=Pc:\n' >>$r/etc/gettytab
+	carbine
 	mkdir -p $r/etc/skel $r/home
 	chown -R root:wheel $r/etc $r/boot $r/usr/libexec $r/usr/bin $r/compat 2>/dev/null
 	chmod 4555 $r/usr/bin/doas; for f in login su passwd; do chmod 4555 $r/usr/bin/$f; done
 	python3.12 -I $here/tools/nognu.py $r $obj/wine.tar || exit 1
 	rm -rf $r/etc/hostid $r/var/cache/mag/index.old
+}
+
+# Carbine and Crystal Remix into $r. usr/share/chamesle/carbine.files says what is its own: mkpkgs' package carbine
+carbine() {
+	c=$obj/carbine-root; l=usr/share/chamesle/carbine.files
+	rm -rf $c; mkdir -p $c/${l%/*}
+	bmake -C $own/desktop install DESTDIR=$c PREFIX=/usr/local >/dev/null
+	i=$c/usr/local/share/icons/crystal-remix; mkdir -p $i
+	(cd $obj/crystal-remix && tar -cf - --exclude .git --exclude install.sh --exclude '*.jpg' .) | tar -xf - -C $i
+	# the theme says LGPL and brings no text of it
+	cp ${FREEBSD_SRC:-$src/freebsd-src}/gnu/COPYING.LIB $i/
+	sh $own/desktop/art/icons/crystal.sh $i
+	: >$c/$l
+	(cd $c && find . -type f -o -type l) | sed 's,^\./,,' >$obj/carbine.files
+	cp $obj/carbine.files $c/$l
+	[ ! -f $r/$l ] || while read -r p; do rm -f "$r/$p"; done <$r/$l
+	chown -R root:wheel $c
+	chmod 4555 $c/usr/local/libexec/carbine-check	# root's, or no locking
+	(cd $c && tar -cf - .) | tar -xpf - -C $r
+	rm -rf $c $obj/carbine.files
 }
 
 image() {

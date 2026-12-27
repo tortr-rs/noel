@@ -1,0 +1,6 @@
+# finds printers on the network, not enabled
+type = process
+command = /usr/local/sbin/avahi-daemon -s
+after = dbus
+restart = true
+restart-delay = 2

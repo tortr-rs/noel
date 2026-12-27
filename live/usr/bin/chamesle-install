@@ -154,6 +154,8 @@ mkdir -p $m/usr/local/etc/X11/xorg.conf.d       # for the day X is installed
 # a login instead of the stick's root, and its own greeting
 mv -f $m/etc/dinit.d/getty-ttyv0.login $m/etc/dinit.d/getty-ttyv0
 mv -f $m/etc/motd.login $m/etc/motd
+# the desktop's: the screen's driver and D-Bus
+for s in gpu dbus; do run ln -sf /etc/dinit.d/$s $m/etc/winchester/enabled/$s; done
 echo "$a" | pw -R $m useradd "$user" -c "$name" -m -k /etc/skel -s /usr/local/bin/oksh -G wheel,operator,video -h 0 >>$log 2>&1 || fail
 # the first console is Carbine's, and its lock is what asks for the password; the other three ask as ever
 printf 'carbine:\\\n\t:al=%s:tc=Pc:\n' "$user" >>$m/etc/gettytab

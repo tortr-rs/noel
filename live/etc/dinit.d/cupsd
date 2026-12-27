@@ -1,0 +1,6 @@
+# printing: Settings enables it
+type = process
+command = /usr/local/sbin/cupsd -f
+after = dbus
+restart = true
+restart-delay = 2

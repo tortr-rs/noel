@@ -1,0 +1,6 @@
+# Bluetooth keyboards and mice: Settings enables it
+type = process
+command = /usr/sbin/bthidd -d -c /etc/bluetooth/bthidd.conf -H /var/db/bthidd.hids -u
+after = system
+restart = true
+restart-delay = 2
