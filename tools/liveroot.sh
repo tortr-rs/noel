@@ -110,7 +110,10 @@ pkgs() {
 	mount -t devfs devfs $r/dev 2>/dev/null || :
 	trap 'umount $r/dev' EXIT
 	env MAG_ROOT=$r $own/mag/mag update
-	env MAG_ROOT=$r $own/mag/mag -y install $(cd $here/tools && sed 's/#.*//' base.pkgs gnu.pkgs window.pkgs)
+	# GNU's first, and under their names: the others' install scripts want awk
+	env MAG_ROOT=$r $own/mag/mag -y install $(sed 's/#.*//' $here/tools/gnu.pkgs)
+	sh $here/tools/gnu.sh $r
+	env MAG_ROOT=$r $own/mag/mag -y install $(cd $here/tools && sed 's/#.*//' base.pkgs window.pkgs)
 }
 
 system() {

@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 The Chamesle Project
-# curl and the ext4 tools for the base, from their own sources and without GNU's libraries: tools/ports.sh
-# the packages of both bring gettext, libidn2 and libunistring. clang and BSD make, into $NOEL_OBJ/ports
+# curl and the ext4 tools for the base, from their own sources and without gettext, libidn2 and libunistring: tools/ports.sh
+# the base has to start without /usr/local. clang and BSD make, into $NOEL_OBJ/ports
 set -e
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
 here=$(cd "$(dirname "$0")/.." && pwd)
