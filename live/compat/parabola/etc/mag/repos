@@ -1,0 +1,6 @@
+pacman https://repo.parabola.nu/libre/os
+pacman https://repo.parabola.nu/core/os
+pacman https://repo.parabola.nu/extra/os
+pacman https://repo.parabola.nu/multilib/os
+pacman https://repo.parabola.nu/pcr/os
+aur https://aur.archlinux.org

@@ -118,6 +118,7 @@ system() {
 	for f in c/libc-chamesle.so:lib/libc-chamesle.so rifle/rifle:usr/bin/rifle mag/mag:usr/bin/mag mag/mag:sbin/init; do
 		install -m 755 $own/${f%%:*} $r/${f#*:}.new && mv -f $r/${f#*:}.new $r/${f#*:}
 	done
+	sh $here/tools/gnu.sh $r
 	# curl and the ext4 tools of tools/ports.sh
 	cp -R $obj/ports/usr/. $r/usr/; mv $r/usr/share/mke2fs.conf $r/etc/mke2fs.conf
 	# the kernel, every module, its Wine, the graphics drivers built against it

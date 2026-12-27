@@ -1,6 +1,6 @@
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/master/doc/json_schema.json",
-  "logo": { "type": "file", "source": "/usr/local/etc/fastfetch/taupi.txt", "color": { "1": "default", "2": "light_magenta" }, "padding": { "top": 1, "left": 2, "right": 4 } },
+  "logo": { "type": "builtin", "source": "GNU", "padding": { "top": 1, "left": 2, "right": 4 } },
   "modules": [
     "title",
     "separator",
