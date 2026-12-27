@@ -252,8 +252,9 @@ E
 	esac
 
 	step "Copying Chamesle" 10
-	tar -C / --one-file-system -cf - --exclude ./lost+found --exclude ./mnt --exclude ./tmp --exclude ./var/tmp --exclude ./var/run \
-		--exclude ./var/cache/mag/pkg --exclude ./boot/efi --exclude ./var/log/chamesle-install.log . | tar -C $m -xpf - || fail
+	# not GNU tar: it ends with 1 for a directory that changed meanwhile, as in a running system they do
+	bsdtar -C / --one-file-system -cf - --exclude ./lost+found --exclude ./mnt --exclude ./tmp --exclude ./var/tmp --exclude ./var/run \
+		--exclude ./var/cache/mag/pkg --exclude ./boot/efi --exclude ./var/log/chamesle-install.log . | bsdtar -C $m -xpf - || fail
 	mkdir -p $m/mnt $m/var/run $m/var/log $m/boot/efi $m/home $m/dev $m/proc $m/sys $m/run; mkdir -p -m 1777 $m/tmp $m/var/tmp
 	try mount -t msdosfs /dev/${p}2 $m/boot/efi
 	try mkdir -p $m/boot/efi/EFI/BOOT $m/boot/efi/EFI/chamesle

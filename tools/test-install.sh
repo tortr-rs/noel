@@ -31,7 +31,7 @@ stub devmatch 'printf "%s\n" $DEVMATCH'
 stub usbconfig '[ -z "$BT" ] || printf "ugen0.2: <x>\n  idVendor = 0x8087 \n  idProduct = 0x0a2b \n      bInterfaceClass = 0x00e0  <Wireless controller>\nugen0.3: <Card Reader>\n  idVendor = 0x0bda \n  idProduct = 0x0316 \n      bInterfaceClass = 0x0008  <Mass storage>\n"'
 stub pw '[ "$1" != usershow ] || { [ "$2" = root ]; exit; }; case $3 in useradd) cat >$STUB/password; mkdir -p $2/home/$4;; esac'
 # the copy: an installed tree comes out of the second tar
-stub tar 'case "$*" in *-xpf*) cat >/dev/null; cp -R $STUB/tree/. $2/;; esac'
+stub bsdtar 'case "$*" in *-xpf*) cat >/dev/null; cp -R $STUB/tree/. $2/;; esac'
 stub mag 'echo "MAG_ROOT=$MAG_ROOT" >>$STUB/calls
 case "$*" in
 "info gpu-firmware-kmod") echo "  needs: gpu-firmware-amd-kmod-raven gpu-firmware-intel-kmod-skylake gpu-firmware-radeon-kmod-r600";;
