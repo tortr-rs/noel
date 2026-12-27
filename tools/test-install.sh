@@ -111,10 +111,10 @@ ok '[ $? = 0 ] && grep -q "^zpool create" $STUB/calls && [ "$(cat $STUB/password
 
 # the stick's first console
 for c in swc-launch login chamesle-install; do stub $c; done
-stub kenv 'case $2 in chamesle.installer) echo "$MODE";; chamesle.safe_graphics) echo "$SAFE";; esac'
+stub kenv 'case $2 in chamesle.installer) echo "$MODE";; esac'
 stub date 'echo 100'
 ses() { : >$STUB/calls; sed 's,^export PATH=.*HOME=,export HOME=,' $here/live/usr/libexec/chamesle/installer-session >$t/ses
-	CARD=${1:-$t/boot/mag-boot.efi} INSTALLER_RUN=$t/run INSTALLER_LOG=$t/ilog sh $t/ses </dev/null; }
+	INSTALLER_RUN=$t/run INSTALLER_LOG=$t/ilog sh $t/ses </dev/null; }
 ses
 ok '[ $(grep -c "^swc-launch carbine -i" $STUB/calls) = 3 ] && grep -q "^chamesle-install" $STUB/calls' "three quick failures, then the text installer"
 stub swc-launch 'exit ${ENDS:-0}'
@@ -126,13 +126,8 @@ unset ENDS
 mkdir -p $t/run; echo done >$t/run/carbine-install.run; lockf -k $t/run/carbine-install.run /bin/sleep 2 & /bin/sleep .5; ses >$t/said
 ok '! grep -q "^chamesle-install" $STUB/calls && grep -q "^done$" $t/said' "no second installation beside one that runs"
 rm $t/run/carbine-install.run
-for c in "$t/none::" ":text:" "::YES"; do
-	IFS=: read -r card MODE SAFE <<E
-$c
-E
-	export MODE SAFE; ses "$card"
-	ok '! grep -q "^swc-launch" $STUB/calls && grep -q "^chamesle-install" $STUB/calls' "text at once: card=${card:-there} mode=$MODE safe=$SAFE"
-done
-MODE=console SAFE= ; export MODE SAFE; ses
+export MODE=text; ses
+ok '! grep -q "^swc-launch" $STUB/calls && grep -q "^chamesle-install" $STUB/calls' "text at once when the menu says so"
+export MODE=console; ses
 ok 'grep -q "^login -fp root" $STUB/calls && ! grep -qE "^(chamesle-install|swc-launch)" $STUB/calls' "console entry"
 exit $bad
