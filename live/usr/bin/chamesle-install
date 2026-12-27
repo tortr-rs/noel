@@ -311,6 +311,8 @@ F
 	if [ $desk != none ]; then
 		step "Downloading and installing the desktop" 40
 		desktop $desk || ev "warn The desktop could not be installed. Chamesle starts to a console; there, with a network, this finishes it: sudo chamesle-desktop"
+		[ $desk != full ] || [ ! -x $m/usr/local/bin/carbine-session ] || [ -x $m/compat/parabola/usr/lib/icecat/icecat ] ||
+			ev "warn The browser, IceCat, could not be installed. With a network, this gets it: sudo chamesle-desktop full"
 	fi
 
 	step "Finishing" 97

@@ -1,5 +1,5 @@
 # Carbine's programs, for people who want none of this they are packages like any other: mag remove
-firefox
+pulseaudio                # IceCat's sound; IceCat itself is Parabola's side of mag, see chamesle-desktop
 thunderbird               # mail and calendar
 libreoffice
 evince                    # PDF

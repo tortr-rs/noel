@@ -25,6 +25,7 @@ if [ -n "$r" ]; then
 	# packages' scripts run inside it
 	mount -t devfs devfs $r/dev || exit 1
 	trap 'umount $r/dev' EXIT
+	mounts() { mount -p | awk -v c="$r/compat/" -v s="$r/dev/" 'index($2, c) == 1 || index($2, s) == 1 { print $2 }' | sort -r; }
 	trap 'exit 1' INT TERM
 	cp /etc/resolv.conf $r/etc/resolv.conf 2>/dev/null
 fi
@@ -41,6 +42,19 @@ for v in $(pciconf -l | awk '/class=0x03/' | sed -n 's/.*vendor=0x\([0-9a-f]*\).
 done
 mag -y $dry install carbine $apps $fw || exit 1
 [ -z "$dry" ] || exit 0
+
+# the browser: GNU IceCat as the AUR has it, and what it plays sound with. mag upgrade renews it with the rest
+if [ "$want" = full ]; then
+	sys() { if [ -n "$r" ]; then chroot $r /usr/bin/env -u MAG_ROOT "$@"; else env -u MAG_ROOT "$@"; fi; }
+	i=compat/parabola/usr/lib/icecat
+	sys env MAG_ROOT=/compat/parabola mag update && sys mag -y install parabola:libpulse parabola:icecat-bin &&
+		for f in carbine.cfg carbine.css defaults/pref/carbine-autoconfig.js; do	# Carbine's look
+			ln -sf /usr/local/lib/firefox/$f $r/$i/$f
+		done
+	[ -x $r/$i/icecat ] || echo "chamesle-desktop: IceCat did not arrive; sudo chamesle-desktop full tries again" >&2
+	rm -rf $r/compat/parabola/var/cache/mag/aur
+	[ -z "$r" ] || for f in $(mounts); do umount $f || umount -f $f; done
+fi
 
 # Carbine is there: the first console is its, and its lock asks for the password
 [ -x $r/usr/local/bin/carbine-session ] || { echo "chamesle-desktop: Carbine did not arrive" >&2; exit 1; }
