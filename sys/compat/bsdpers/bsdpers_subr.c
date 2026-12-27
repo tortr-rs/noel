@@ -291,6 +291,7 @@ bsdp_umtx_wait(struct thread *td, void *addr, u_int val,
 		umtx_abs_timeout_init(&timo, CLOCK_MONOTONIC, 0, ts);
 	umtxq_lock(&uq->uq_key);
 	umtxq_busy(&uq->uq_key);
+	uq->uq_bitset = ~0u;
 	umtxq_insert(uq);
 	umtxq_unlock(&uq->uq_key);
 	if (fueword32(addr, &uval) != 0)
