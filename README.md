@@ -13,6 +13,10 @@ the programs of several systems at once, each through a personality of its own:
 They run side by side. A program in /compat/NAME gets that system's libraries, chosen at exec by where it lives, and sees
 the real /, /home, /tmp and /dev like every other one.
 
+From the first moment to the desktop the screen is mag-boot's: grey, with the C and a wheel that turns while the kernel
+starts. Text comes when something asks for it, a question or a crash. Drivers load by themselves when their hardware is
+plugged in; Xbox One and Series pads have Noel's own, xgip.ko, over USB.
+
 Noel's own system calls start at 700, chamesle_faraday and chamesle_origin among them. /dev/fb0 is efifb.
 
 Building
@@ -21,13 +25,16 @@ Building
     ./build.sh [amd64|i386] [targets]   on a Linux host, with FreeBSD's make.py (FREEBSD_SRC has its host tools)
     ./build.sh amd64 wine               Wine from wine/ for Noel (tools/wine.sh), as wine.tar
 
-On FreeBSD it builds natively: `config -d DIR NOEL-HOST` in sys/amd64/conf (NOEL with every module), then make
+    JOBS=6 sh tools/kernel.sh           on Chamesle or FreeBSD: the kernel and its modules
+
+By hand on FreeBSD: `config -d DIR NOEL-HOST` in sys/amd64/conf (NOEL with every module), then make
 in DIR with SRCTOP, MAKESYSPATH and SYSDIR pointing at a FreeBSD tree whose sys/ is this one. The i386 kernel is
 the same with sys/i386/conf/NOEL and MACHINE=i386, CC="cc --target=i386-unknown-freebsd15.0".
 
     tools/release.sh     Chamesle's release, on FreeBSD or Noel, as root: tools/liveroot.sh makes the root (our libc
                          under every libc name, rifle, mag as init, FreeBSD's tools for the hardware,
-                         live/ over it) and from it the stick, chamesle-VERSION-amd64.img, for UEFI and BIOS
+                         live/ over it) and from it the stick, chamesle-VERSION-amd64.img, for UEFI and BIOS,
+                         and Chamesle's own packages, the desktop (Carbine) among them
     tools/mkimg.sh       the older bootable image: mag-boot, the kernel and its modules, Chamesle's root
     tools/qemu.sh        boots it in QEMU and checks what it prints
     tests/smoke/run.sh   the kernel alone in QEMU, with a raw-syscall PID 1
@@ -59,10 +66,11 @@ Layout
 ------
 
     sys/        the kernel; sys/compat/bsdpers is the OpenBSD, NetBSD and DragonFly personalities
-    live/       what Chamesle puts over the base: services, settings, chamesle-install, chamesle-wifi
+    live/       what Chamesle puts over the base: services, settings, the installer (chamesle-install; its window is
+                Carbine's), chamesle-desktop, chamesle-wifi
     tools/      the image, the packages of the base (mkpkgs.py), Wine, GPU drivers, firmware
     files/      OpenRC services for Noel: noel-fs, noel-modules, noel-net, noel-wifi, noel-pf, noel-keymap
-    tests/      smoke and bsdpers
+    tests/      smoke and bsdpers; tools/umtx tests threads and futexes of every system in a VM
 
 The kernel is FreeBSD's license (COPYRIGHT); the Linux drivers built with it stay GPLv2, as separate modules.
 
