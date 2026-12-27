@@ -20,6 +20,7 @@ struct tty;
 struct vt_device;
 void	noel_pic_draw(struct vt_device *);
 void	noel_pic_tick(void);
+void	noel_pic_hold(int);
 void	noel_pic_end(void);
 void	noel_pic_read(struct tty *);
 

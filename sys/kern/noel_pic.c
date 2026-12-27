@@ -23,6 +23,7 @@ int noel_pic;
 static struct vt_window whole;		/* the driver cuts at a window's text; this one is the screen */
 static uint32_t row[VT_FB_MAX_WIDTH];	/* no malloc this early */
 static int dsize, phase;
+static volatile int held;
 
 /* as ring() in mag-boot: which ring of the C is at a point of 0 to 1330 each way, or -1 */
 static int
@@ -147,11 +148,23 @@ noel_pic_tick(void)
 	VT_LOCK(vd);
 	if ((vd->vd_flags & VDF_SPLASH) == 0)	/* the console asked something */
 		noel_pic = 0;
-	if (noel_pic && !KERNEL_PANICKED()) {
+	if (noel_pic && held == 0 && !KERNEL_PANICKED()) {
 		phase = (phase + 1) % 12;
 		wheel(vd);
 	}
 	VT_UNLOCK(vd);
+}
+
+/* 1: a PCI device's memory goes off for a moment, and it may be the screen's; -1: it is back */
+void
+noel_pic_hold(int n)
+{
+
+	atomic_add_int(&held, n);
+	if (n > 0 && noel_pic) {	/* wait for the wheel being drawn */
+		VT_LOCK(&vt_consdev);
+		VT_UNLOCK(&vt_consdev);
+	}
 }
 
 /* back to the text, which was written all along */

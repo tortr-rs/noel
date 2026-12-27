@@ -71,6 +71,7 @@
 
 #ifdef PCI_IOV
 #include <sys/nv.h>
+#include <sys/noel.h>
 #include <dev/pci/pci_iov_private.h>
 #endif
 
@@ -3239,6 +3240,7 @@ pci_read_bar(device_t dev, int reg, pci_addr_t *mapp, pci_addr_t *testvalp,
 	 * determining the BAR's length since we will be placing it in
 	 * a weird state.
 	 */
+	noel_pic_hold(1);
 	cmd = pci_read_config(dev, PCIR_COMMAND, 2);
 	pci_write_config(dev, PCIR_COMMAND,
 	    cmd & ~(PCI_BAR_MEM(map) ? PCIM_CMD_MEMEN : PCIM_CMD_PORTEN), 2);
@@ -3272,6 +3274,7 @@ pci_read_bar(device_t dev, int reg, pci_addr_t *mapp, pci_addr_t *testvalp,
 	if (ln2range == 64)
 		pci_write_config(dev, reg + 4, map >> 32, 4);
 	pci_write_config(dev, PCIR_COMMAND, cmd, 2);
+	noel_pic_hold(-1);
 
 	*mapp = map;
 	*testvalp = testval;
@@ -6202,6 +6205,7 @@ pci_reserve_map(device_t dev, device_t child, int type, int *rid,
 		    count, *rid, type, rman_get_start(res));
 
 	/* Disable decoding via the CMD register before updating the BAR */
+	noel_pic_hold(1);
 	cmd = pci_read_config(child, PCIR_COMMAND, 2);
 	pci_write_config(child, PCIR_COMMAND,
 	    cmd & ~(PCI_BAR_MEM(map) ? PCIM_CMD_MEMEN : PCIM_CMD_PORTEN), 2);
@@ -6211,6 +6215,7 @@ pci_reserve_map(device_t dev, device_t child, int type, int *rid,
 
 	/* Restore the original value of the CMD register */
 	pci_write_config(child, PCIR_COMMAND, cmd, 2);
+	noel_pic_hold(-1);
 out:
 	return (res);
 }
