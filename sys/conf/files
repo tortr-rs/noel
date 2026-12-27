@@ -3469,6 +3469,7 @@ dev/usb/misc/i2ctinyusb.c	optional i2ctinyusb
 #
 dev/usb/input/atp.c		optional atp
 dev/usb/input/uep.c		optional uep
+dev/usb/input/xgip.c		optional xgip
 dev/usb/input/uhid.c		optional uhid
 dev/usb/input/uhid_snes.c	optional uhid_snes
 dev/usb/input/ukbd.c		optional ukbd
