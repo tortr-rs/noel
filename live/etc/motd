@@ -13,5 +13,5 @@ Welcome to Chamesle.
   doas mag install NAME      install it
   svc status                 what runs
 
-There is no desktop until you install one: chamesle.org/desktop.html
+No desktop yet? "doas chamesle-desktop full" gets Carbine with its programs, "carbine" for it alone.
 

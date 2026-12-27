@@ -1,7 +1,8 @@
-# the stick's console: root, without asking. the installer makes it a login
+# the stick's console: the installer, by /usr/libexec/chamesle/installer-session
 type = process
-command = /usr/libexec/getty al.Pc ttyv0
-after = system
+command = /usr/libexec/getty installer ttyv0
+after = gpu
+depends-on = gpu
 restart = true
 restart-delay = 1
 restart-limit-count = 0

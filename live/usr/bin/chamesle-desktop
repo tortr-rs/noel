@@ -1,0 +1,51 @@
+#!/bin/sh
+# chamesle-desktop [full|carbine]: Carbine, with or without the apps; with no word, what the installer was asked for.
+#   -n  only says how much that is
+# CHAMESLE_ROOT is the system it goes into, the installer's; without it, this one.
+PATH=${CHAMESLE_PATH:+$CHAMESLE_PATH:}/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
+umask 022
+r=${CHAMESLE_ROOT:-}
+conf=$r/etc/chamesle-desktop
+dry=
+[ "$1" = -n ] && dry=-n && shift
+[ -n "$dry" ] || [ "$(id -u)" = 0 ] || { echo "chamesle-desktop: needs root (doas chamesle-desktop)" >&2; exit 1; }
+want=${1:-$(sed -n 's/^desktop=//p' $conf 2>/dev/null)}
+user=$(sed -n 's/^user=//p' $conf 2>/dev/null)
+case $want in
+full) apps=$(sed 's/#.*//' ${CHAMESLE_SHARE:-$r/usr/share/chamesle}/desktop.pkgs) || exit 1;;
+carbine) apps=;;
+*) echo "usage: chamesle-desktop full|carbine" >&2; exit 1;;
+esac
+
+if [ -n "$r" ]; then
+	export MAG_ROOT=$r
+	# packages' scripts run inside it
+	mount -t devfs devfs $r/dev || exit 1
+	trap 'umount $r/dev' EXIT
+	trap 'exit 1' INT TERM
+	cp /etc/resolv.conf $r/etc/resolv.conf 2>/dev/null
+fi
+mag update || exit 1
+# the firmware for this machine's screen, not everybody's
+fw=
+for v in $(pciconf -l | awk '/class=0x03/' | sed -n 's/.*vendor=0x\([0-9a-f]*\).*/\1/p' | sort -u); do
+	case $v in 8086) p=intel;; 1002) p='amd|radeon';; *) continue;; esac
+	fw="$fw $(mag info gpu-firmware-kmod | sed -n 's/^  needs: //p' | tr ' ' '\n' | grep -E "^gpu-firmware-($p)-")"
+done
+mag -y $dry install carbine $apps $fw || exit 1
+[ -z "$dry" ] || exit 0
+
+# Carbine is there: the first console is its, and its lock asks for the password
+[ -x $r/usr/local/bin/carbine-session ] || { echo "chamesle-desktop: Carbine did not arrive" >&2; exit 1; }
+[ ! -d $r/boot/modules ] || kldxref $r/boot/modules
+for s in gpu dbus; do ln -sf /etc/dinit.d/$s $r/etc/winchester/enabled/$s || exit 1; done
+if [ -n "$user" ]; then
+	grep -q '^carbine:' $r/etc/gettytab || printf 'carbine:\\\n\t:al=%s:tc=Pc:\n' "$user" >>$r/etc/gettytab
+	p=$r/home/$user/.profile
+	grep -q carbine-session $p || cat >>$p <<'E'
+
+[ "$(tty)" != /dev/ttyv0 ] || [ "$CARBINE_FAILED" ] || [ ! -x /usr/local/bin/carbine-session ] || exec /usr/local/bin/carbine-session
+E
+	cp $r/etc/dinit.d/getty-ttyv0.carbine $r/etc/dinit.d/getty-ttyv0
+fi
+[ -n "$r" ] || echo "Carbine is installed: restart to get it."

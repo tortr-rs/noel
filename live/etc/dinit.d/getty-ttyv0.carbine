@@ -1,0 +1,9 @@
+# Carbine: the user is logged in here, ~/.profile starts it, and it asks for the password itself
+type = process
+command = /usr/libexec/getty carbine ttyv0
+after = gpu
+depends-on = gpu
+after = dbus
+restart = true
+restart-delay = 1
+restart-limit-count = 0

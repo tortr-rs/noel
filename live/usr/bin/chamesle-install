@@ -1,182 +1,408 @@
 #!/bin/sh
 # chamesle-install: puts Chamesle on a whole disk from the live stick: GPT, an ESP and a BIOS boot partition with
 # mag-boot, swap and a root on UFS, ZFS or ext4, the live system copied without what is only the stick's, then the
-# keyboard, time zone, host name and user you chose. The Wi-Fi networks joined on the stick come along.
-PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
+# keyboard, time zone, host name and user you chose, and the desktop from the network. The Wi-Fi networks joined on the
+# stick come along.
+#
+# The engine of the text questions here and of carbine-install's window:
+#   chamesle-install list keyboards|disks|filesystems|zones|desktops|network
+#   chamesle-install run        answers on stdin, key=value, then a dot; events on stdout
+#   chamesle-install restart
+PATH=${CHAMESLE_PATH:+$CHAMESLE_PATH:}/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
 umask 022
-log=/var/log/chamesle-install.log
-m=/mnt
-d() { bsddialog --backtitle "Chamesle installer" "$@" 3>&1 1>&2 2>&3; }
-out() { clear; echo "Nothing was changed."; exit 1; }
-fail() { umount $m/dev $m/boot/efi $m/home $m 2>/dev/null; [ -n "$pool" ] && zpool export -f $pool 2>/dev/null; d --title "It failed" --textbox $log 0 0; clear; echo "chamesle-install: it failed, the log is $log"; exit 1; }
+log=${INSTALL_LOG:-/var/log/chamesle-install.log}
+m=${INSTALL_MNT:-/mnt}
+zi=${ZONEINFO:-/usr/share/zoneinfo}
+boot=${INSTALL_BOOT:-/boot}
+tty=${INSTALL_TTY:-/dev/tty}
+tab='	'
 [ "$(id -u)" = 0 ] || { echo "chamesle-install: needs root (doas chamesle-install)" >&2; exit 1; }
 
-d --title "Welcome" --yes-label "Continue" --no-label "Leave" --yesno \
-	"This installs Chamesle $(cat /etc/chamesle-version 2>/dev/null) on this computer.\n\nIt takes a whole disk, and EVERYTHING on that disk is erased. Another system on the same disk is not kept.\n\nNothing is touched until you say so at the end." 0 0 || out
+# id|name|X's layout|variant|the console's name
+keymaps() {
+	cat <<'E'
+us|English, US|us||us
+uk|English, UK|gb||uk
+fr|French|fr||fr
+de|German|de||de
+es|Spanish|es||es
+it|Italian|it||it
+pt|Portuguese|pt||pt
+br|Portuguese, Brazil|br||br
+be|Belgian|be||be
+ch-fr|Swiss French|ch|fr|ch-fr
+ch-de|Swiss German|ch|de|ch
+pl|Polish|pl||pl
+se|Swedish|se||se
+no|Norwegian|no||no
+dk|Danish|dk||dk
+fi|Finnish|fi||fi
+ru|Russian|us,ru||ru
+tr|Turkish|tr||tr
+us-dvorak|Dvorak|us|dvorak|us.dvorak
+ara|Arabic|us,ara||us
+E
+}
+keyboards() {
+	keymaps | while IFS='|' read -r id n xl xv vt; do printf '%s\t%s\t%s\t%s\n' "$id" "$n" "$xl" "$xv"; done
+}
 
-km=$(d --title "Keyboard" --default-item us --menu "" 0 0 12 us "English, US" uk "English, UK" fr "French" de "German" es "Spanish" \
-	it "Italian" pt "Portuguese" br "Portuguese, Brazil" be "Belgian" ch-fr "Swiss French" ch-de "Swiss German" pl "Polish" \
-	se "Swedish" no "Norwegian" dk "Danish" fi "Finnish" ru "Russian" tr "Turkish" us-dvorak "Dvorak" ara "Arabic") || out
-# the console's name for it, X's layout and variant
-xv=
-case $km in
-uk) vt=uk xl=gb;; br) vt=br xl=br;; ch-fr) vt=ch-fr xl=ch xv=fr;; ch-de) vt=ch xl=ch xv=de;; us-dvorak) vt=us.dvorak xl=us xv=dvorak;;
-ara) vt=us xl=us,ara;; ru) vt=ru xl=us,ru;; dk|no|se|fi|pl|tr|us|fr|de|es|it|pt|be) vt=$km xl=$km;;
-esac
+holds() {
+	gpart show "$1" 2>/dev/null | awk '
+		function add(x) { s = s (s == "" ? "" : " and ") x }
+		$1 == "=>" { table = 1; next }
+		$3 ~ /^[0-9]+$/ { n++; if ($4 ~ /^(ms-|ntfs)/) w = 1; if ($4 ~ /^linux/) l = 1; if ($4 ~ /^freebsd/) u = 1; if ($4 ~ /^apple/) a = 1 }
+		END { if (w) add("Windows"); if (a) add("macOS"); if (l) add("Linux"); if (u) add("Unix"); if (table && !n) s = "empty"; print s }'
+}
 
-# the disks, without the one we run from
-root=$(mount -p | awk '$2 == "/" { print $1 }')
-# (GEOM's own list: a disk, then what is on it; the root's device is one of these)
-live=$(sysctl -n kern.geom.conftxt | awk -v r="${root#/dev/}" '$2 == "DISK" { d = $3 } $3 == r { print d; exit }')
-[ -n "$live" ] || { d --msgbox "Chamesle cannot tell which disk it runs from, so it will not write to any." 0 0; out; }
-set --
-for k in $(sysctl -n kern.disks); do
-	case $k in "$live"|cd*|md*) continue;; esac
-	s=$(gpart show -p "$k" >/dev/null 2>&1; geom disk list "$k" 2>/dev/null | awk '/Mediasize/ { sub(/.*\(/, ""); sub(/\).*/, ""); print }')
-	n=$(geom disk list "$k" 2>/dev/null | awk -F': ' '/descr/ { print $2 }')
-	set -- "$@" "$k" "$s  $n"
-done
-[ $# -gt 0 ] || { d --msgbox "There is no disk to install on." 0 0; out; }
-disk=$(d --title "Disk" --menu "Everything on it will be erased." 0 0 10 "$@") || out
-bytes=$(diskinfo "$disk" | awk '{ print $3 }')
-[ "$bytes" -ge 6000000000 ] || { d --msgbox "$disk is too small: Chamesle needs 6 GB." 0 0; out; }
+# the disks, without the one we run from; fails when that one is not known
+disks() {
+	root=$(mount -p | awk '$2 == "/" { print $1 }')
+	# (GEOM's own list: a disk, then what is on it; the root's device is one of these)
+	live=$(sysctl -n kern.geom.conftxt | awk -v r="${root#/dev/}" '$2 == "DISK" { d = $3 } $3 == r { print d; exit }')
+	[ -n "$live" ] || return 1
+	for k in $(sysctl -n kern.disks); do
+		case $k in "$live"|cd*|md*) continue;; esac
+		b=$(diskinfo "$k" 2>/dev/null | awk '{ print $3 }')
+		[ -n "$b" ] || continue
+		printf '%s\t%s\t%s\t%s\n' "$k" "$b" "$(geom disk list "$k" 2>/dev/null | awk -F': ' '/descr/ { print $2 }')" "$(holds "$k")"
+	done
+}
 
-# a menu for / : mag-boot reads all three, FreeBSD's loader is only used where mag-boot is not there
-fs=ufs pool=
-if [ -f /boot/mag-boot.efi ]; then
-	set -- ufs "simple and light, good on any machine" zfs "snapshots, checksums, compression; 2 GB of memory or more"
-	[ -x /usr/sbin/mke2fs ] && set -- "$@" ext4 "Linux writes it too; no journal, slower to start"
-	fs=$(d --title "File system" --default-item ufs --menu "What the disk is to have" 0 0 4 "$@") || out
-fi
+# mag-boot reads all three, FreeBSD's loader is only used where mag-boot is not there
+filesystems() {
+	printf 'ufs\tUFS\tSimple and light, good on any machine.\n'
+	[ -f $boot/mag-boot.efi ] || return 0
+	printf 'zfs\tZFS\tSnapshots, checksums and compression; 2 GB of memory or more.\n'
+	! command -v mke2fs >/dev/null || printf 'ext4\text4\tLinux writes it too; no journal, slower to start.\n'
+}
 
-zone=
-while [ -z "$zone" ]; do
-	set --; for a in Africa America Antarctica Asia Atlantic Australia Europe Indian Pacific UTC; do set -- "$@" $a ""; done
-	area=$(d --title "Time zone" --menu "Where are you?" 0 0 12 "$@") || out
-	[ $area = UTC ] && { zone=UTC; break; }
-	set --; for z in $(cd /usr/share/zoneinfo && find $area -type f | sort); do set -- "$@" "${z#*/}" ""; done
-	z=$(d --title "Time zone" --menu "$area" 0 0 15 "$@") && zone=$area/$z
-done
+zones() {
+	echo UTC
+	(cd $zi && find Africa America Antarctica Asia Atlantic Australia Europe Indian Pacific -type f 2>/dev/null | sort)
+}
 
-while :; do
-	name=$(d --title "You" --inputbox "Your name" 0 0) || out
-	user=$(d --title "You" --inputbox "Your user name: small letters and digits" 0 0 "$(echo "$name" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9 ' | cut -d' ' -f1)") || out
-	case $user in ''|[!a-z]*|*[!a-z0-9_-]*) d --msgbox "'$user' cannot be a user name." 0 0; continue;; esac
-	pw usershow "$user" >/dev/null 2>&1 && { d --msgbox "The system uses the name $user itself." 0 0; continue; }
-	[ ${#user} -le 16 ] && break
-done
-while :; do
-	a=$(d --title "You" --insecure --passwordbox "A password for $user" 0 0) || out
-	b=$(d --title "You" --insecure --passwordbox "The same again" 0 0) || out
-	[ -n "$a" ] && [ "$a" = "$b" ] && break
-	d --msgbox "They are not the same, or empty." 0 0
-done
-host=$(d --title "This computer" --inputbox "Its name on the network" 0 0 chamesle) || out
-host=$(echo "$host" | tr -cd 'a-zA-Z0-9-'); host=${host:-chamesle}
+online() { curl -sfI --max-time 10 -o /dev/null https://pkg.freebsd.org/FreeBSD:15:amd64/quarterly/meta.conf 2>/dev/null; }
 
-ram=$(($(sysctl -n hw.physmem) / 1073741824 + 1)); swap=$((ram > 8 ? 8 : ram)); [ $((bytes / 1073741824)) -lt 40 ] && swap=1
-d --title "Install?" --yes-label "Erase $disk and install" --no-label "Leave" --default-no --yesno \
-	"Disk:       $disk, ERASED\nFiles on:   $fs\nUser:       $user\nComputer:   $host\nTime zone:  $zone\nKeyboard:   $km" 0 0 || out
+network() {
+	online || { echo offline; return; }
+	i=$(route -n get default 2>/dev/null | awk '$1 == "interface:" { print $2 }')
+	printf 'online\t%s\t%s\n' "$i" "$(ifconfig "$i" 2>/dev/null | sed -n 's/.*ssid \(.*\) channel .*/\1/p' | tr -d '"')"
+}
 
-say() { echo "==> $1" >>$log; d --infobox "$1" 3 60; }
-run() { echo "+ $*" >>$log; "$@" >>$log 2>&1 || fail; }
-: >$log
-say "Making the partitions"
-for p in $(swapctl -l 2>/dev/null | awk -v d="/dev/$disk" 'index($1, d) == 1 { print $1 }'); do swapoff "$p"; done
-gpart destroy -F "$disk" >>$log 2>&1
-run gpart create -s gpt "$disk"
-run gpart add -t freebsd-boot -a 4k -s 512k "$disk"
-run gpart add -t efi -a 1m -s 260m "$disk"
-run gpart add -t freebsd-swap -a 1m -s ${swap}g "$disk"
-id=$(uuidgen | cut -c1-8)
-case $fs in ufs) t=freebsd-ufs;; zfs) t=freebsd-zfs;; ext4) t=linux-data;; esac
-run gpart add -t $t -a 1m -l "ch$id" "$disk"
-if [ -f /boot/mag-boot.bios ]; then
-	run gpart bootcode -b /boot/mag-boot.mbr -p /boot/mag-boot.bios -i 1 "$disk"
-	run dd if=/boot/mag-boot.bios of="/dev/${disk}p1" bs=512 seek=512 conv=sync	# the spare, with Shift held
-else run gpart bootcode -b /boot/pmbr -p /boot/gptboot -i 1 "$disk"; fi
-p=${disk}p
-n=0; while [ ! -e /dev/${p}4 ] && [ $n -lt 10 ]; do sleep 1; n=$((n + 1)); done
-run newfs_msdos -F 32 -c 1 -L CHAMESLE /dev/${p}2
-case $fs in
-ufs)	run newfs -U -j -L "ch$id" /dev/${p}4
-	run mount -o noatime /dev/${p}4 $m
-	from="ufs:/dev/ufs/ch$id" line="/dev/ufs/ch$id	/		ufs	rw,noatime	1	1";;
-ext4)	kldload -nq ext2fs
-	run /usr/sbin/mke2fs -q -F -t ext4 -O ^has_journal -L "ch$id" /dev/${p}4
-	run mount -t ext2fs -o noatime /dev/${p}4 $m
-	from="ext2fs:/dev/gpt/ch$id" line="/dev/gpt/ch$id	/		ext2fs	rw,noatime	1	1";;
-zfs)	# a pool of its own name, so that two Chamesles in one machine do not take each other's
-	kldload -nq zfs; pool=ch$id
-	zpool labelclear -f /dev/${p}4 >/dev/null 2>&1
-	run zpool create -f -o cachefile=none -o altroot=$m -o ashift=12 -O compression=lz4 -O atime=off -O mountpoint=none $pool /dev/gpt/ch$id
-	run zfs create -o mountpoint=none $pool/ROOT
-	run zfs create -o canmount=noauto -o mountpoint=/ $pool/ROOT/default
-	run zpool set bootfs=$pool/ROOT/default $pool
-	run zfs mount $pool/ROOT/default
-	run mkdir -p $m/home
-	run zfs create -o mountpoint=legacy $pool/home
-	run mount -t zfs $pool/home $m/home
-	from="zfs:$pool/ROOT/default" line="$pool/home	/home		zfs	rw		0	0";;
-esac
+# mag's "1.5 GiB" in bytes
+bytes_of() {
+	echo "$1" | awk '{ m = $2 == "KiB" ? 1024 : $2 == "MiB" ? 1048576 : $2 == "GiB" ? 1073741824 : 1; printf "%.0f", $1 * m }'
+}
 
-say "Copying Chamesle, this takes a few minutes"
-tar -C / --one-file-system -cf - --exclude ./lost+found --exclude ./mnt --exclude ./tmp --exclude ./var/tmp --exclude ./var/run \
-	--exclude ./var/cache/mag/pkg --exclude ./boot/efi --exclude ./var/log/chamesle-install.log . 2>>$log | tar -C $m -xpf - >>$log 2>&1 || fail
-mkdir -p $m/mnt $m/var/run $m/boot/efi $m/home $m/dev $m/proc $m/sys $m/run; mkdir -p -m 1777 $m/tmp $m/var/tmp
-run mount -t msdosfs /dev/${p}2 $m/boot/efi
-run mkdir -p $m/boot/efi/EFI/BOOT $m/boot/efi/EFI/chamesle
-loader=/boot/mag-boot.efi; [ -f $loader ] || loader=/boot/loader.efi
-run cp $loader $m/boot/efi/EFI/BOOT/BOOTX64.EFI
-run cp $loader $m/boot/efi/EFI/chamesle/mag-boot.efi
+# "download installed" in bytes for full or carbine: what mag says, or about that without a network
+size_of() {
+	s=
+	! online || s=$(chamesle-desktop -n "$1" 2>/dev/null | sed -n 's/^download \(.*\), installed \(.*\)$/\1|\2/p' | tail -1)
+	if [ -n "$s" ]; then echo "$(bytes_of "${s%|*}") $(bytes_of "${s#*|}")"
+	elif [ "$1" = full ]; then echo 1600000000 7500000000
+	else echo 450000000 2800000000; fi
+}
 
-say "Setting it up"
-cat >$m/etc/fstab <<F
+desktops() {
+	s=$(size_of full)
+	printf 'full\tCarbine desktop with apps (recommended)\tThe desktop, a browser, mail, office, music and video.\t%s\t%s\n' ${s% *} ${s#* }
+	s=$(size_of carbine)
+	printf 'carbine\tCarbine only\tThe desktop; you add the programs you want.\t%s\t%s\n' ${s% *} ${s#* }
+	printf 'none\tNo desktop, just the console\tText only, nothing to download.\t0\t0\n'
+}
+
+# the bytes a disk needs for desktop $1
+need() {
+	case $1 in none) echo 6000000000; return;; esac
+	s=$(size_of "$1")
+	echo $((6000000000 + ${s% *} + ${s#* }))
+}
+
+# ---- run: stdout (kept as 3) has only events, everything else goes to the log
+
+ev() { printf '%s\n' "$*" >&3; }
+fail() {
+	ev "error ${1:-Something went wrong, $log says what.}"
+	[ -z "$erased" ] || { umount $m/dev $m/boot/efi $m/home $m; [ -z "$pool" ] || zpool export -f $pool; }
+	exit 1
+}
+try() { echo "+ $*"; "$@" || fail; }
+step() { ev "step $1"; ev "progress $2"; echo "==> $1"; }
+
+# the desktop into $m by chamesle-desktop, its output to the log and how far it is to the window
+desktop() {
+	{ CHAMESLE_ROOT=$m chamesle-desktop "$1" 2>&1; echo "status $?"; } | {
+		n=1 i=0 st=1 total=1000000 watch=
+		while IFS= read -r l; do
+			printf '%s\n' "$l"
+			case $l in
+			"download "*) t=${l#download }; total=$(($(bytes_of "${t%%,*}") / 1024 + 1));;
+			*"install ("*) n=${l##*\(}; n=${n%%\)*};;
+			"==> fetching "*)
+				while sleep 3; do
+					k=$(du -sk $m/var/cache/mag/pkg 2>/dev/null | awk '{ print $1 }')
+					p=$((${k:-0} * 30 / total)); ev "progress $((40 + (p > 30 ? 30 : p)))"
+				done & watch=$!;;
+			"==> installed "*)
+				[ -z "$watch" ] || { kill -9 $watch; watch=; }
+				i=$((i + 1)); ev "progress $((70 + 25 * (i > n ? n : i) / n))";;
+			"status "*) st=${l#status };;
+			esac
+		done
+		[ -z "$watch" ] || kill -9 $watch	# TERM is ignored by now
+		[ "$st" = 0 ]
+	}
+}
+
+engine() {
+	exec 3>&1
+	trap '' PIPE
+	trap 'exit 1' TERM INT
+	erased= pool=
+	: >$log || { echo "error Cannot write $log."; exit 1; }
+	exec >>$log 2>&1
+	km= disk= fs= zone= name= user= pass= host= desk= end=
+	while IFS= read -r l; do
+		[ "$l" != . ] || { end=1; break; }
+		case $l in *=*) ;; *) fail "An answer is not key=value.";; esac
+		v=${l#*=}
+		case ${l%%=*} in
+		keyboard) km=$v;; disk) disk=$v;; fs) fs=$v;; zone) zone=$v;; name) name=$v;; user) user=$v;;
+		password) pass=$v;; host) host=$v;; desktop) desk=$v;;
+		*) fail "An answer has a name the installer does not know.";;
+		esac
+	done
+	[ -n "$end" ] || fail "The answers stopped before their end."
+
+	# every answer again, whoever asked
+	xl=
+	while IFS='|' read -r id n a b c; do [ "$id" != "$km" ] || { xl=$a xv=$b vt=$c; }; done <<E
+$(keymaps)
+E
+	[ -n "$xl" ] || fail "That keyboard is not known."
+	case $fs in ufs|zfs|ext4) filesystems | grep -q "^$fs$tab";; *) false;; esac || fail "That file system cannot be used here."
+	zones | grep -qxF -e "$zone" || fail "That time zone is not known."
+	case $user in ''|[!a-z]*|*[!a-z0-9_-]*) fail "That cannot be a user name.";; esac
+	[ ${#user} -le 16 ] || fail "The user name is longer than 16 letters."
+	! pw usershow "$user" >/dev/null 2>&1 || fail "The system uses that user name itself."
+	case $name in *:*) fail "A name cannot have a colon in it.";; esac
+	[ -n "$pass" ] || fail "The password is empty."
+	case $host in ''|-*|*[!a-zA-Z0-9-]*) fail "The computer's name can have letters, digits and dashes.";; esac
+	case $desk in full|carbine|none) ;; *) fail "That desktop is not known.";; esac
+	list=$(disks) || fail "Chamesle cannot tell which disk it runs from, so it will not write to any."
+	bytes=$(printf '%s\n' "$list" | awk -F'\t' -v d="$disk" '$1 == d { print $2 }')
+	[ -n "$disk" ] && [ -n "$bytes" ] || fail "That disk is not one that can be installed on."
+	[ $desk = none ] || online || fail "There is no network. Connect first, or choose no desktop."
+	step "Looking at the disk" 1
+	min=$(need $desk)
+	[ "$bytes" -ge "$min" ] || fail "$disk is too small: this needs $((min / 1000000000)) GB."
+
+	ram=$(($(sysctl -n hw.physmem) / 1073741824 + 1)); swap=$((ram > 8 ? 8 : ram)); [ $((bytes / 1073741824)) -lt 40 ] && swap=1
+	trap '' TERM INT HUP
+	ev erasing; erased=1
+	step "Making the partitions" 3
+	for p in $(swapctl -l 2>/dev/null | awk -v d="/dev/$disk" 'index($1, d) == 1 { print $1 }'); do swapoff "$p"; done
+	gpart destroy -F "$disk"
+	try gpart create -s gpt "$disk"
+	try gpart add -t freebsd-boot -a 4k -s 512k "$disk"
+	try gpart add -t efi -a 1m -s 260m "$disk"
+	try gpart add -t freebsd-swap -a 1m -s ${swap}g "$disk"
+	id=$(uuidgen | cut -c1-8)
+	case $fs in ufs) t=freebsd-ufs;; zfs) t=freebsd-zfs;; ext4) t=linux-data;; esac
+	try gpart add -t $t -a 1m -l "ch$id" "$disk"
+	if [ -f $boot/mag-boot.bios ]; then
+		try gpart bootcode -b $boot/mag-boot.mbr -p $boot/mag-boot.bios -i 1 "$disk"
+		try dd if=$boot/mag-boot.bios of="/dev/${disk}p1" bs=512 seek=512 conv=sync	# the spare, with Shift held
+	else try gpart bootcode -b $boot/pmbr -p $boot/gptboot -i 1 "$disk"; fi
+	p=${disk}p
+	n=0; while [ ! -e /dev/${p}4 ] && [ $n -lt 10 ]; do sleep 1; n=$((n + 1)); done
+	try newfs_msdos -F 32 -c 1 -L CHAMESLE /dev/${p}2
+	case $fs in
+	ufs)	try newfs -U -j -L "ch$id" /dev/${p}4
+		try mount -o noatime /dev/${p}4 $m
+		from="ufs:/dev/ufs/ch$id" line="/dev/ufs/ch$id	/		ufs	rw,noatime	1	1";;
+	ext4)	kldload -nq ext2fs
+		try mke2fs -q -F -t ext4 -O ^has_journal -L "ch$id" /dev/${p}4
+		try mount -t ext2fs -o noatime /dev/${p}4 $m
+		from="ext2fs:/dev/gpt/ch$id" line="/dev/gpt/ch$id	/		ext2fs	rw,noatime	1	1";;
+	zfs)	# a pool of its own name, so that two Chamesles in one machine do not take each other's
+		kldload -nq zfs; pool=ch$id
+		zpool labelclear -f /dev/${p}4 >/dev/null 2>&1
+		try zpool create -f -o cachefile=none -o altroot=$m -o ashift=12 -O compression=lz4 -O atime=off -O mountpoint=none $pool /dev/gpt/ch$id
+		try zfs create -o mountpoint=none $pool/ROOT
+		try zfs create -o canmount=noauto -o mountpoint=/ $pool/ROOT/default
+		try zpool set bootfs=$pool/ROOT/default $pool
+		try zfs mount $pool/ROOT/default
+		try mkdir -p $m/home
+		try zfs create -o mountpoint=legacy $pool/home
+		try mount -t zfs $pool/home $m/home
+		from="zfs:$pool/ROOT/default" line="$pool/home	/home		zfs	rw		0	0";;
+	esac
+
+	step "Copying Chamesle" 10
+	tar -C / --one-file-system -cf - --exclude ./lost+found --exclude ./mnt --exclude ./tmp --exclude ./var/tmp --exclude ./var/run \
+		--exclude ./var/cache/mag/pkg --exclude ./boot/efi --exclude ./var/log/chamesle-install.log . | tar -C $m -xpf - || fail
+	mkdir -p $m/mnt $m/var/run $m/var/log $m/boot/efi $m/home $m/dev $m/proc $m/sys $m/run; mkdir -p -m 1777 $m/tmp $m/var/tmp
+	try mount -t msdosfs /dev/${p}2 $m/boot/efi
+	try mkdir -p $m/boot/efi/EFI/BOOT $m/boot/efi/EFI/chamesle
+	loader=$boot/mag-boot.efi; [ -f $loader ] || loader=$boot/loader.efi
+	try cp $loader $m/boot/efi/EFI/BOOT/BOOTX64.EFI
+	try cp $loader $m/boot/efi/EFI/chamesle/mag-boot.efi
+
+	step "Setting it up" 38
+	cat >$m/etc/fstab <<F
 # device		mount		type	options		dump	pass
 $line
 /dev/${p}3	none		swap	sw		0	0
 F
-sed -i '/^vfs.root.mountfrom=/d; /^chamesle.live=/d; /^zfs_load=/d; /^ext2fs_load=/d' $m/boot/loader.conf
-case $fs in zfs) echo 'zfs_load="YES"' >>$m/boot/loader.conf;; ext4) echo 'ext2fs_load="YES"' >>$m/boot/loader.conf;; esac
-echo "vfs.root.mountfrom=\"$from\"" >>$m/boot/loader.conf
-echo "$host" >$m/etc/hostname
-printf '127.0.0.1\tlocalhost %s\n::1\t\tlocalhost %s\n' "$host" "$host" >$m/etc/hosts
-rm -f $m/etc/hostid $m/etc/ssh/ssh_host_* $m/var/lib/dbus/machine-id $m/etc/machine-id
-ln -sfn /usr/share/zoneinfo/$zone $m/etc/localtime; echo "$zone" >$m/var/db/zoneinfo
-echo "$vt" >$m/etc/keymap
-mkdir -p $m/usr/local/etc/X11/xorg.conf.d       # for the day X is installed
-{
-	printf 'Section "InputClass"\n\tIdentifier "keyboard"\n\tMatchIsKeyboard "on"\n\tOption "XkbLayout" "%s"\n' "$xl"
-	[ -n "$xv" ] && printf '\tOption "XkbVariant" "%s"\n' "$xv"
-	case $xl in *,*) printf '\tOption "XkbOptions" "grp:alt_shift_toggle"\n';; esac
-	printf 'EndSection\n'
-} >$m/usr/local/etc/X11/xorg.conf.d/00-keyboard.conf
-# a login instead of the stick's root, and its own greeting
-mv -f $m/etc/dinit.d/getty-ttyv0.login $m/etc/dinit.d/getty-ttyv0
-mv -f $m/etc/motd.login $m/etc/motd
-# the desktop's: the screen's driver and D-Bus
-for s in gpu dbus; do run ln -sf /etc/dinit.d/$s $m/etc/winchester/enabled/$s; done
-echo "$a" | pw -R $m useradd "$user" -c "$name" -m -k /etc/skel -s /usr/local/bin/oksh -G wheel,operator,video -h 0 >>$log 2>&1 || fail
-# the first console is Carbine's, and its lock is what asks for the password; the other three ask as ever
-printf 'carbine:\\\n\t:al=%s:tc=Pc:\n' "$user" >>$m/etc/gettytab
-{
-	printf 'export XKB_DEFAULT_LAYOUT=%s XKB_DEFAULT_VARIANT=%s' "$xl" "$xv"
-	case $xl in *,*) printf ' XKB_DEFAULT_OPTIONS=grp:alt_shift_toggle';; esac
-	cat <<'P'
+	sed -i '/^vfs.root.mountfrom=/d; /^chamesle.live=/d; /^zfs_load=/d; /^ext2fs_load=/d; /^loader_entry_/d; /^loader_start_title=/d' $m/boot/loader.conf
+	case $fs in zfs) echo 'zfs_load="YES"' >>$m/boot/loader.conf;; ext4) echo 'ext2fs_load="YES"' >>$m/boot/loader.conf;; esac
+	echo "vfs.root.mountfrom=\"$from\"" >>$m/boot/loader.conf
+	echo "$host" >$m/etc/hostname
+	printf '127.0.0.1\tlocalhost %s\n::1\t\tlocalhost %s\n' "$host" "$host" >$m/etc/hosts
+	rm -f "${m:?}"/etc/hostid "${m:?}"/etc/ssh/ssh_host_* "${m:?}"/var/lib/dbus/machine-id "${m:?}"/etc/machine-id
+	ln -sfn /usr/share/zoneinfo/$zone $m/etc/localtime; echo "$zone" >$m/var/db/zoneinfo
+	echo "$vt" >$m/etc/keymap
+	mkdir -p $m/usr/local/etc/X11/xorg.conf.d       # for the day X is installed
+	{
+		printf 'Section "InputClass"\n\tIdentifier "keyboard"\n\tMatchIsKeyboard "on"\n\tOption "XkbLayout" "%s"\n' "$xl"
+		[ -n "$xv" ] && printf '\tOption "XkbVariant" "%s"\n' "$xv"
+		case $xl in *,*) printf '\tOption "XkbOptions" "grp:alt_shift_toggle"\n';; esac
+		printf 'EndSection\n'
+	} >$m/usr/local/etc/X11/xorg.conf.d/00-keyboard.conf
+	# nothing of the installer starts by itself there: a login instead, its own greeting, none of the window's files
+	mv -f $m/etc/dinit.d/getty-ttyv0.login $m/etc/dinit.d/getty-ttyv0
+	mv -f $m/etc/motd.login $m/etc/motd
+	sed -i '/^installer:/d' $m/etc/gettytab
+	rm -f "${m:?}"/usr/libexec/chamesle/installer-session
+	[ ! -f $m/usr/share/chamesle/stick.files ] ||
+		while IFS= read -r f; do rm -f "${m:?}/${f:?}"; done <$m/usr/share/chamesle/stick.files
+	printf '%s\n' "$pass" | pw -R $m useradd "$user" -c "$name" -m -k /etc/skel -s /usr/local/bin/oksh -G wheel,operator,video -h 0 || fail "The user could not be made."
+	{
+		printf 'export XKB_DEFAULT_LAYOUT=%s XKB_DEFAULT_VARIANT=%s' "$xl" "$xv"
+		case $xl in *,*) printf ' XKB_DEFAULT_OPTIONS=grp:alt_shift_toggle';; esac
+		echo
+	} >$m/home/$user/.profile
+	chown "$(stat -c %u:%g $m/home/$user 2>/dev/null || stat -f %u:%g $m/home/$user)" $m/home/$user/.profile
+	printf 'desktop=%s\nuser=%s\n' "$desk" "$user" >$m/etc/chamesle-desktop
+	# root has no password on the stick; on a disk it has none that works, and doas is the way in
+	pw -R $m usermod root -h - || fail
 
-[ "$(tty)" != /dev/ttyv0 ] || [ "$CARBINE_FAILED" ] || [ ! -x /usr/local/bin/carbine-session ] || exec /usr/local/bin/carbine-session
-P
-} >$m/home/$user/.profile
-chown "$(stat -c %u:%g $m/home/$user 2>/dev/null || stat -f %u:%g $m/home/$user)" $m/home/$user/.profile
-# root has no password on the stick; on a disk it has none that works, and doas is the way in
-pw -R $m usermod root -h - >>$log 2>&1 || fail
-sync
-if [ "$(sysctl -n machdep.bootmethod)" = UEFI ]; then
-	efibootmgr -c -a -L Chamesle -l $m/boot/efi/EFI/chamesle/mag-boot.efi >>$log 2>&1 ||
-		echo "no UEFI entry of its own: the firmware finds EFI/BOOT/BOOTX64.EFI" >>$log
-fi
-cp $log $m/var/log/
-umount $m/boot/efi && { [ $fs != zfs ] || umount $m/home; } && umount $m || fail
-[ $fs != zfs ] || { zpool export $pool >>$log 2>&1 || fail; }
-d --title "Done" --yes-label "Restart" --no-label "Stay here" --yesno "Chamesle is installed.\n\nTake the stick out when the screen goes black." 0 0 && svc reboot
-clear
+	if [ $desk != none ]; then
+		step "Downloading and installing the desktop" 40
+		desktop $desk || ev "warn The desktop could not be installed. Chamesle starts to a console; there, with a network, this finishes it: doas chamesle-desktop"
+	fi
+
+	step "Finishing" 97
+	sync
+	if [ "$(sysctl -n machdep.bootmethod)" = UEFI ]; then
+		efibootmgr -c -a -L Chamesle -l $m/boot/efi/EFI/chamesle/mag-boot.efi ||
+			echo "no UEFI entry of its own: the firmware finds EFI/BOOT/BOOTX64.EFI"
+	fi
+	cp $log $m/var/log/
+	umount $m/boot/efi && { [ $fs != zfs ] || umount $m/home; } && umount $m || fail "The disk could not be unmounted."
+	[ $fs != zfs ] || zpool export $pool || fail "The pool could not be exported."
+	ev "progress 100"
+	ev done
+}
+
+# ---- the text face
+
+d() { bsddialog --backtitle "Chamesle installer" "$@" 3>&1 1>&2 2>&3; }
+out() { clear; echo "Nothing was changed."; exit 1; }
+# pick TITLE TEXT DEFAULT, "id<TAB>words" lines on stdin
+pick() {
+	title=$1 text=$2 def=$3
+	set --
+	while IFS="$tab" read -r a b; do set -- "$@" "$a" "$b"; done
+	d --title "$title" --default-item "$def" --menu "$text" 0 0 15 "$@" <$tty
+}
+
+ask() {
+	d --title "Welcome" --yes-label "Continue" --no-label "Leave" --yesno \
+		"This installs Chamesle $(cat /etc/chamesle-version 2>/dev/null) on this computer.\n\nIt takes a whole disk, and EVERYTHING on that disk is erased. Another system on the same disk is not kept.\n\nNothing is touched until you say so at the end." 0 0 || out
+	km=$(keyboards | awk -F'\t' '{ print $1 "\t" $2 }' | pick "Keyboard" "" us) || out
+	list=$(disks) || { d --msgbox "Chamesle cannot tell which disk it runs from, so it will not write to any." 0 0; out; }
+	[ -n "$list" ] || { d --msgbox "There is no disk to install on." 0 0; out; }
+	disk=$(printf '%s\n' "$list" | awk -F'\t' '{ printf "%s\t%.0f GB  %s  %s\n", $1, $2 / 1000000000, $3, $4 }' |
+		pick "Disk" "Everything on it will be erased." "") || out
+	bytes=$(printf '%s\n' "$list" | awk -F'\t' -v d="$disk" '$1 == d { print $2 }')
+	[ "$bytes" -ge 6000000000 ] || { d --msgbox "$disk is too small: Chamesle needs 6 GB." 0 0; out; }
+
+	d --infobox "Looking what the desktop takes" 3 50
+	sizes=$(desktops)
+	while :; do
+		desk=$(printf '%s\n' "$sizes" | awk -F'\t' '{ printf "%s\t%s", $1, $2; if ($4 > 0) printf ": %.1f GB to download, %.0f GB on disk", $4 / 1e9, $5 / 1e9; print "" }' |
+			pick "Desktop" "" full) || out
+		[ "$desk" != none ] || break
+		[ "$bytes" -ge "$(need "$desk")" ] || { d --msgbox "$disk is too small for that." 0 0; continue; }
+		online && break
+		d --title "No network" --yes-label "Join Wi-Fi" --no-label "Back" --yesno "The desktop comes from the network." 0 0 && chamesle-wifi
+		online && sizes=$(desktops)
+	done
+
+	fs=ufs
+	if [ "$(filesystems | wc -l)" -gt 1 ]; then
+		fs=$(filesystems | awk -F'\t' '{ print $1 "\t" $3 }' | pick "File system" "What the disk is to have" ufs) || out
+	fi
+
+	zone=
+	while [ -z "$zone" ]; do
+		area=$(zones | sed 's,/.*,,' | awk '!seen[$0]++ { print $0 "\t" }' | pick "Time zone" "Where are you?" Europe) || out
+		[ "$area" != UTC ] || { zone=UTC; break; }
+		c=$(zones | sed -n "s,^$area/,,p" | awk '{ print $0 "\t" }' | pick "Time zone" "$area" "") && zone=$area/$c
+	done
+
+	while :; do
+		name=$(d --title "You" --inputbox "Your name" 0 0) || out
+		user=$(d --title "You" --inputbox "Your user name: small letters and digits" 0 0 "$(echo "$name" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9 ' | cut -d' ' -f1)") || out
+		case $user in ''|[!a-z]*|*[!a-z0-9_-]*) d --msgbox "'$user' cannot be a user name." 0 0; continue;; esac
+		pw usershow "$user" >/dev/null 2>&1 && { d --msgbox "The system uses the name $user itself." 0 0; continue; }
+		[ ${#user} -le 16 ] && break
+	done
+	while :; do
+		pass=$(d --title "You" --insecure --passwordbox "A password for $user" 0 0) || out
+		b=$(d --title "You" --insecure --passwordbox "The same again" 0 0) || out
+		[ -n "$pass" ] && [ "$pass" = "$b" ] && break
+		d --msgbox "They are not the same, or empty." 0 0
+	done
+	host=$(d --title "This computer" --inputbox "Its name on the network" 0 0 chamesle) || out
+	host=$(echo "$host" | tr -cd 'a-zA-Z0-9-'); host=${host:-chamesle}
+
+	d --title "Install?" --yes-label "Erase $disk and install" --no-label "Leave" --default-no --yesno \
+		"Disk:       $disk, ERASED\nFiles on:   $fs\nDesktop:    $desk\nUser:       $user\nComputer:   $host\nTime zone:  $zone\nKeyboard:   $km" 0 0 || out
+
+	{ printf '%s\n' "keyboard=$km" "disk=$disk" "fs=$fs" "zone=$zone" "name=$name" "user=$user" "password=$pass" "host=$host" "desktop=$desk" .; } |
+	"$0" run | {
+		t= w= ok=
+		while IFS= read -r l; do
+			case $l in
+			"step "*) t=${l#step }; d --infobox "$t" 3 64;;
+			"progress "*) d --infobox "$t  ${l#progress }%" 3 64;;
+			"warn "*) w=${l#warn };;
+			"error "*) w=${l#error };;
+			done) ok=1;;
+			esac
+		done
+		if [ -n "$ok" ]; then
+			d --title "Done" --yes-label "Restart" --no-label "Stay here" --yesno "Chamesle is installed.\n\n$w\n\nTake the stick out when the screen goes black." 0 0 <$tty && "$0" restart
+			clear
+		else
+			d --title "It failed" --msgbox "$w" 0 0 <$tty
+			[ ! -s $log ] || d --textbox $log 0 0 <$tty
+			clear; echo "chamesle-install: $w The log is $log"; exit 1
+		fi
+	}
+}
+
+case $1 in
+'')	ask;;
+list)	case $2 in
+	keyboards|disks|filesystems|zones|desktops|network) $2;;
+	*) echo "usage: chamesle-install list keyboards|disks|filesystems|zones|desktops|network" >&2; exit 1;;
+	esac;;
+run)	engine;;
+restart) exec svc reboot;;
+*)	echo "usage: chamesle-install [list WHAT | run | restart]" >&2; exit 1;;
+esac
