@@ -260,6 +260,8 @@ F
 	case $fs in zfs) echo 'zfs_load="YES"' >>$m/boot/loader.conf;; ext4) echo 'ext2fs_load="YES"' >>$m/boot/loader.conf;; esac
 	echo "vfs.root.mountfrom=\"$from\"" >>$m/boot/loader.conf
 	echo "$host" >$m/etc/hostname
+	# not on the stick: it would sleep in the middle of this
+	printf '# closing the lid: S3 sleeps, NONE does nothing\nhw.acpi.lid_switch_state=S3\n' >>$m/etc/sysctl.conf
 	printf '127.0.0.1\tlocalhost %s\n::1\t\tlocalhost %s\n' "$host" "$host" >$m/etc/hosts
 	rm -f "${m:?}"/etc/hostid "${m:?}"/etc/ssh/ssh_host_* "${m:?}"/var/lib/dbus/machine-id "${m:?}"/etc/machine-id
 	ln -sfn /usr/share/zoneinfo/$zone $m/etc/localtime; echo "$zone" >$m/var/db/zoneinfo

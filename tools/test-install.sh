@@ -85,6 +85,7 @@ ok '[ "$(cat $STUB/password)" = "p\n=w d" ] && ! grep -qF "p\n=w" $t/log $STUB/c
 ok 'grep -q "^carbine:" $t/mnt/etc/gettytab && grep -q ":al=ab:" $t/mnt/etc/gettytab && ! grep -q installer $t/mnt/etc/gettytab' "gettytab"
 ok 'grep -q "getty carbine" $t/mnt/etc/dinit.d/getty-ttyv0 && grep -q carbine-session $t/mnt/home/ab/.profile' "the console is Carbine's"
 ok '[ ! -e $t/mnt/usr/libexec/chamesle/installer-session ] && [ ! -e $t/mnt/usr/local/bin/carbine ] && ! grep -qE "loader_|chamesle.live" $t/mnt/boot/loader.conf' "nothing of the stick's stays"
+ok 'grep -q "^hw.acpi.lid_switch_state=S3$" $t/mnt/etc/sysctl.conf' "closing the lid sleeps"
 ok 'grep -q "install carbine firefox .*gpu-firmware-intel-kmod-skylake" $STUB/calls && ! grep -qE "^mag .*(amd|radeon)-kmod" $STUB/calls && grep -q "MAG_ROOT=$t/mnt" $STUB/calls' "apps and this screen's firmware, into the disk"
 
 export MAG_FAILS=1
