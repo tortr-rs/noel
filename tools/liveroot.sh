@@ -219,7 +219,7 @@ carbine() {
 	chmod 4555 $c/usr/local/libexec/carbine-check	# root's, or no locking
 	[ ! -f $r/$l ] || while read -r p; do rm -f "${r:?}/${p:?}"; done <$r/$l
 	(cd $c && for p in bin/carbine bin/swc-launch libexec/carbine-install share/carbine/icons share/carbine/symbols \
-	    share/carbine/wallpapers/crete-coast.jpg share/icons/Carbine share/icons/Taupi; do
+	    share/carbine/breeze.svg share/icons/Carbine share/icons/Taupi; do
 		[ -e usr/local/$p ] || { echo "liveroot: Carbine has no $p" >&2; exit 1; }
 		find usr/local/$p -type f -o -type l
 	done) >$obj/stick.files

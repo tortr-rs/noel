@@ -117,6 +117,15 @@ ses() { : >$STUB/calls; sed 's,^export PATH=.*HOME=,export HOME=,' $here/live/us
 	CARD=${1:-$t/boot/mag-boot.efi} INSTALLER_RUN=$t/run INSTALLER_LOG=$t/ilog sh $t/ses </dev/null; }
 ses
 ok '[ $(grep -c "^swc-launch carbine -i" $STUB/calls) = 3 ] && grep -q "^chamesle-install" $STUB/calls' "three quick failures, then the text installer"
+stub swc-launch 'exit ${ENDS:-0}'
+export ENDS=10; ses
+ok '[ $(grep -c "^swc-launch carbine -i" $STUB/calls) = 1 ] && grep -q "^chamesle-install" $STUB/calls' "Text Installer"
+export ENDS=11; ses
+ok '[ $(grep -c "^swc-launch carbine -i" $STUB/calls) = 1 ] && ! grep -q "^chamesle-install" $STUB/calls && grep -q "^login" $STUB/calls' "Console"
+unset ENDS
+mkdir -p $t/run; echo done >$t/run/carbine-install.run; lockf -k $t/run/carbine-install.run /bin/sleep 2 & /bin/sleep .5; ses >$t/said
+ok '! grep -q "^chamesle-install" $STUB/calls && grep -q "^done$" $t/said' "no second installation beside one that runs"
+rm $t/run/carbine-install.run
 for c in "$t/none::" ":text:" "::YES"; do
 	IFS=: read -r card MODE SAFE <<E
 $c

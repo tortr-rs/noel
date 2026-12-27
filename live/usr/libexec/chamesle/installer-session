@@ -13,9 +13,21 @@ if [ "$mode" != text ] && [ "$(kenv -q chamesle.safe_graphics)" != YES ] && [ -e
 	while [ $bad -lt 3 ]; do
 		t=$(date +%s)
 		swc-launch carbine -i 2>>"$log"
+		case $? in	# chosen in the window
+		10) break;;
+		11) exec login -fp root;;
+		esac
 		if [ $(($(date +%s) - t)) -lt ${SOON:-10} ]; then bad=$((bad + 1)); else bad=0; fi
 	done
 	trap - INT QUIT TSTP HUP
+fi
+# an installation goes on without its window: never a second one beside it
+run=$XDG_RUNTIME_DIR/carbine-install.run
+if [ -f "$run" ] && ! lockf -skt 0 "$run" true; then
+	echo "Chamesle is being installed. Leave the stick in and the power on."
+	lockf -sk "$run" true
+	tail -n 3 "$run"
+	exec login -fp root
 fi
 chamesle-install
 exec login -fp root
