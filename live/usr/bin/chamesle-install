@@ -155,6 +155,17 @@ mkdir -p $m/usr/local/etc/X11/xorg.conf.d       # for the day X is installed
 mv -f $m/etc/dinit.d/getty-ttyv0.login $m/etc/dinit.d/getty-ttyv0
 mv -f $m/etc/motd.login $m/etc/motd
 echo "$a" | pw -R $m useradd "$user" -c "$name" -m -k /etc/skel -s /usr/local/bin/oksh -G wheel,operator,video -h 0 >>$log 2>&1 || fail
+# the first console is Carbine's, and its lock is what asks for the password; the other three ask as ever
+printf 'carbine:\\\n\t:al=%s:tc=Pc:\n' "$user" >>$m/etc/gettytab
+{
+	printf 'export XKB_DEFAULT_LAYOUT=%s XKB_DEFAULT_VARIANT=%s' "$xl" "$xv"
+	case $xl in *,*) printf ' XKB_DEFAULT_OPTIONS=grp:alt_shift_toggle';; esac
+	cat <<'P'
+
+[ "$(tty)" != /dev/ttyv0 ] || [ "$CARBINE_FAILED" ] || [ ! -x /usr/local/bin/carbine-session ] || exec /usr/local/bin/carbine-session
+P
+} >$m/home/$user/.profile
+chown "$(stat -c %u:%g $m/home/$user 2>/dev/null || stat -f %u:%g $m/home/$user)" $m/home/$user/.profile
 # root has no password on the stick; on a disk it has none that works, and doas is the way in
 pw -R $m usermod root -h - >>$log 2>&1 || fail
 sync
