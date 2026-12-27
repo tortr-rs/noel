@@ -13,6 +13,9 @@ out=$obj/gpu
 mkdir -p "$out" "$obj/nvidia/dl" "$obj/bsdsrctop"
 
 [ -d "$drm" ] || git clone -q --depth 1 -b 6.12-lts https://github.com/freebsd/drm-kmod.git "$drm"
+# ours on top, once
+if patch -d "$drm" -p1 -N -C -s <"$here/tools/drm-kmod.patch" >/dev/null 2>&1; then patch -d "$drm" -p1 -N -s <"$here/tools/drm-kmod.patch"
+else patch -d "$drm" -p1 -R -C -s <"$here/tools/drm-kmod.patch" >/dev/null || { echo "drm-kmod.patch does not apply" >&2; exit 1; }; fi
 "$here/build.sh" amd64 buildenv BUILDENV_SHELL="env MAKEOBJDIRPREFIX=$obj/drm-kmod bmake -j$(nproc) -C $drm \
 	SYSDIR=$here/sys KERNBUILDDIR=$kern KMODS='dmabuf ttm drm i915' obj all"
 find "$obj/drm-kmod" -name '*.ko' -exec cp {} "$out/" \;
