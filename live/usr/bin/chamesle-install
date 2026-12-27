@@ -297,12 +297,12 @@ F
 	[ ! -d $k ] || (cd $k && find . -type f) | while IFS= read -r f; do rm -f "${m:?}/${f:?}"; done
 	rm -rf "${m:?}/usr/share/chamesle/closed"
 	[ -z "$shut" ] || $closedsh put $m $shut || fail "The closed firmware could not be copied."
-	printf '%s\n' "$pass" | pw -R $m useradd "$user" -c "$name" -m -k /etc/skel -s /usr/local/bin/oksh -G wheel,operator,video -h 0 || fail "The user could not be made."
+	printf '%s\n' "$pass" | pw -R $m useradd "$user" -c "$name" -m -k /etc/skel -s /usr/local/bin/bash -G wheel,operator,video -h 0 || fail "The user could not be made."
 	{
 		printf 'export XKB_DEFAULT_LAYOUT=%s XKB_DEFAULT_VARIANT=%s' "$xl" "$xv"
 		case $xl in *,*) printf ' XKB_DEFAULT_OPTIONS=grp:alt_shift_toggle';; esac
 		echo
-	} >$m/home/$user/.profile
+	} >>$m/home/$user/.profile
 	chown "$(stat -c %u:%g $m/home/$user 2>/dev/null || stat -f %u:%g $m/home/$user)" $m/home/$user/.profile
 	printf 'desktop=%s\nuser=%s\nclosed=%s\n' "$desk" "$user" "$shut" >$m/etc/chamesle-desktop
 	# root has no password on the stick; on a disk it has none that works, and sudo or doas is the way in

@@ -210,7 +210,7 @@ F
 	ln -sf /usr/share/zoneinfo/UTC $r/etc/localtime
 	mkdir -p $r/etc/ssl
 	/usr/sbin/certctl -D $r rehash >/dev/null	# curl looks in certs/, others in cert.pem
-	grep -q /usr/local/bin/oksh $r/etc/shells || echo /usr/local/bin/oksh >>$r/etc/shells
+	grep -q /usr/local/bin/bash $r/etc/shells || echo /usr/local/bin/bash >>$r/etc/shells
 	# the stick logs root in and says what to do; what an installed system has instead is beside it
 	mv $r/etc/dinit.d/getty-ttyv0 $r/etc/dinit.d/getty-ttyv0.login; mv $r/etc/dinit.d/getty-ttyv0.live $r/etc/dinit.d/getty-ttyv0
 	mv $r/etc/motd $r/etc/motd.login; mv $r/etc/motd.live $r/etc/motd

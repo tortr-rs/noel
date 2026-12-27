@@ -1,3 +1,2 @@
-oksh                      # the shell
 wifi-firmware-kmod
 openntpd                  # the clock, OpenBSD's
