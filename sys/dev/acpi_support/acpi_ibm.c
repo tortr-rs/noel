@@ -154,8 +154,10 @@ ACPI_MODULE_NAME("IBM")
 #define IBM_EVENT_MUTE			0x17
 #define IBM_EVENT_ACCESS_IBM_BUTTON	0x18
 #define IBM_EVENT_MICMUTE		0x1b
+#define IBM_EVENT_SETTINGS		0x1d
 /* Extended HKEY event 0x1311: Lenovo's programmable star key. */
 #define IBM_EVENT_FAVORITES		0x311
+#define IBM_EVENT_BLUETOOTH_KEY		0x314
 
 /* Device-specific register flags */
 #define IBM_FLAG_PRIVACYGUARD_DEVICE_PRESENT	0x10000
@@ -508,6 +510,9 @@ acpi_ibm_attach(device_t dev)
 	evdev_support_key(sc->evdev, KEY_BRIGHTNESSDOWN);
 	evdev_support_key(sc->evdev, KEY_MICMUTE);
 	evdev_support_key(sc->evdev, KEY_BOOKMARKS);
+	evdev_support_key(sc->evdev, KEY_CONFIG);
+	evdev_support_key(sc->evdev, KEY_BLUETOOTH);
+	evdev_support_key(sc->evdev, KEY_SWITCHVIDEOMODE);
 
 	if (evdev_register(sc->evdev) != 0)
 		return (ENXIO);
@@ -1529,12 +1534,14 @@ acpi_ibm_notify(ACPI_HANDLE h, UINT32 notify, void *context)
 			/* Extended events are not legacy mask indices. */
 			if (arg > 32) {
 #ifdef EVDEV_SUPPORT
-				if (arg == IBM_EVENT_FAVORITES) {
-					evdev_push_key(sc->evdev,
-					    KEY_BOOKMARKS, 1);
+				if (arg == IBM_EVENT_FAVORITES ||
+				    arg == IBM_EVENT_BLUETOOTH_KEY) {
+					int key = arg == IBM_EVENT_FAVORITES ?
+					    KEY_BOOKMARKS : KEY_BLUETOOTH;
+
+					evdev_push_key(sc->evdev, key, 1);
 					evdev_sync(sc->evdev);
-					evdev_push_key(sc->evdev,
-					    KEY_BOOKMARKS, 0);
+					evdev_push_key(sc->evdev, key, 0);
 					evdev_sync(sc->evdev);
 				}
 #endif
@@ -1564,6 +1571,12 @@ acpi_ibm_notify(ACPI_HANDLE h, UINT32 notify, void *context)
 					break;
 				case IBM_EVENT_MICMUTE:
 					key = KEY_MICMUTE;
+					break;
+				case IBM_EVENT_SETTINGS:
+					key = KEY_CONFIG;
+					break;
+				case IBM_EVENT_SCREEN_EXPAND:
+					key = KEY_SWITCHVIDEOMODE;
 					break;
 				}
 				if (key >= 0) {
