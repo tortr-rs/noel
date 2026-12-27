@@ -10,6 +10,10 @@ mpv                       # video
 mpv-mpris                 # what plays, in the menu bar
 featherpad                # the notepad
 emacs-wayland             # the code editor
+gcc                       # the compiler
+gdb                       # and the debugger
+chamesle-dev              # headers and libraries for them
+texinfo                   # info, which reads GNU's manuals
 galculator
 xfce4-taskmanager
 simple-scan

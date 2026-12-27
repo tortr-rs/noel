@@ -203,6 +203,9 @@ F
 	install -o root -m 4555 $own/rifle/rifle $r/usr/bin/doas
 	printf 'permit persist :wheel\npermit nopass :wheel as root cmd chamesle-wifi\npermit nopass :wheel as root cmd wifictl\n' >$r/etc/doas.conf
 	chmod 600 $r/etc/doas.conf
+	# sudo by doas' rule: wheel, with their password
+	mkdir -p $r/usr/local/etc/sudoers.d; printf '%%wheel ALL=(ALL:ALL) ALL\n' >$r/usr/local/etc/sudoers.d/chamesle
+	chmod 440 $r/usr/local/etc/sudoers.d/chamesle; chroot $r /usr/local/sbin/visudo -c >/dev/null
 	cp $here/live/etc/os-release $r/usr/local/etc/os-release
 	ln -sf /usr/share/zoneinfo/UTC $r/etc/localtime
 	mkdir -p $r/etc/ssl
@@ -215,6 +218,7 @@ F
 	perl -pi -e 's/:setenv=BLOCKSIZE=K:/:setenv=BLOCKSIZE=K,EDITOR=joey,VISUAL=joey:/' $r/etc/login.conf
 	grep -q '^installer:' $r/etc/gettytab || echo 'installer:al=root:lo=/usr/libexec/chamesle/installer-session:tc=Pc:' >>$r/etc/gettytab
 	carbine
+	dev
 	mkdir -p $r/etc/skel $r/home
 	chown -R root:wheel $r/etc $r/boot $r/usr/libexec $r/usr/bin $r/compat 2>/dev/null
 	chmod 4555 $r/usr/bin/doas; for f in login su passwd; do chmod 4555 $r/usr/bin/$f; done
@@ -251,6 +255,34 @@ carbine() {
 	mkdir -p $r/usr/share/chamesle
 	mv $obj/stick.files $r/$l
 	cp $here/tools/desktop.pkgs $r/usr/share/chamesle/
+}
+
+# what a compiler wants of the base into $obj/dev-root, the package chamesle-dev: FreeBSD's headers, and names to link with
+# for the libraries this root has
+dev() {
+	d=$obj/dev-root
+	rm -rf "${d:?}"; mkdir -p $d/usr/lib
+	cp -Rp $h/usr/include $d/usr/
+	cp -p $h/usr/lib/*crt*.o $h/usr/lib/lib*_nonshared.a $h/usr/lib/libgcc.a $h/usr/lib/libgcc_eh.a $d/usr/lib/
+	for f in $h/usr/lib/lib*.so; do
+		n=${f##*/}
+		if [ -L $f ]; then
+			t=$(readlink -f $f); t=${t#"$h"}
+			[ ! -e "$r$t" ] || ln -s $t $d/usr/lib/$n
+		elif head -c 200 $f | grep -qaE '^(GROUP|INPUT)|GNU ld script'; then cp -p $f $d/usr/lib/; fi	# libc.so is a script
+	done
+	# ours has no symbol versions and GNU ld wants those that libstdc++ asks for: it links with FreeBSD's own, and the
+	# program finds ours by the same name when it starts
+	w=$obj/wine-install/lib l=/usr/lib/link; mkdir -p $d$l $d/usr/bin
+	for n in c m thr sys; do
+		cp $w/lib$n.so.[0-9] $d$l/; rm -f $d/usr/lib/lib$n.so
+		[ $n = c ] || ln -s $(cd $d && ls .$l/lib$n.so.* | cut -c2-) $d/usr/lib/lib$n.so
+	done
+	ln -sf libthr.so $d/usr/lib/libpthread.so
+	echo "GROUP ( $l/libc.so.7 AS_NEEDED ( $l/libsys.so.7 ) /usr/lib/libc_nonshared.a )" >$d/usr/lib/libc.so
+	ln -s /usr/local/bin/gcc $d/usr/bin/cc; ln -s /usr/local/bin/g++ $d/usr/bin/c++
+	[ -e $d/usr/lib/libc.so ] && [ -L $d/usr/lib/libm.so ] || { echo "liveroot: no libraries to link with" >&2; exit 1; }
+	chown -R root:wheel $d
 }
 
 image() {

@@ -8,11 +8,11 @@
 
 Welcome to Chamesle GNU/Noel.
 
-  doas mag update            get the package lists
+  sudo mag update            get the package lists
   mag search WORD            look for something
-  doas mag install NAME      install it
+  sudo mag install NAME      install it
   svc status                 what runs
-  fwget -n                   closed firmware the hardware here wants; doas fwget installs it
+  fwget -n                   closed firmware the hardware here wants; sudo fwget installs it
 
-No desktop yet? "doas chamesle-desktop full" gets Carbine with its programs, "carbine" for it alone.
+No desktop yet? "sudo chamesle-desktop full" gets Carbine with its programs, "carbine" for it alone.
 

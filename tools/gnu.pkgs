@@ -1,4 +1,5 @@
 # GNU: the commands and the shell; tools/gnu.sh gives them their names, chamesle-base depends on them
+# (sudo is not GNU's, but goes where they go)
 coreutils
 gnugrep
 gsed
@@ -10,3 +11,5 @@ bash
 patch
 gzip
 gmake
+wget
+sudo

@@ -10,7 +10,7 @@ r=${CHAMESLE_ROOT:-}
 conf=$r/etc/chamesle-desktop
 dry=
 [ "$1" = -n ] && dry=-n && shift
-[ -n "$dry" ] || [ "$(id -u)" = 0 ] || { echo "chamesle-desktop: needs root (doas chamesle-desktop)" >&2; exit 1; }
+[ -n "$dry" ] || [ "$(id -u)" = 0 ] || { echo "chamesle-desktop: needs root (sudo chamesle-desktop)" >&2; exit 1; }
 want=${1:-$(sed -n 's/^desktop=//p' $conf 2>/dev/null)}
 user=$(sed -n 's/^user=//p' $conf 2>/dev/null)
 closed=" $(sed -n 's/^closed=//p' $conf 2>/dev/null) "	# what was said yes to

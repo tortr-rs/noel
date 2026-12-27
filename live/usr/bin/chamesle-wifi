@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 The Chamesle Project
-# chamesle-wifi: pick a Wi-Fi network and join it. as root (doas chamesle-wifi)
+# chamesle-wifi: pick a Wi-Fi network and join it. as root (sudo chamesle-wifi)
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 d() { bsddialog --backtitle "Chamesle" --title "Wi-Fi" "$@" 3>&1 1>&2 2>&3; }
 [ "$(id -u)" = 0 ] || { echo "chamesle-wifi: needs root" >&2; exit 1; }

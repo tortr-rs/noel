@@ -29,13 +29,14 @@ DESC = {
     'chamesle-tools': "FreeBSD's tools for the hardware, and its libraries",
     'noel-firmware': "firmware and drivers whose makers keep the source closed",
     'chamesle-base': "Chamesle's services, settings and loader files, and GNU's commands under their own names",
+    'chamesle-dev': 'what a compiler wants of the base: its headers, and its libraries to link with',
     'carbine': 'the desktop',
 }
 # the names of rifle's and FreeBSD's tools that are GNU's now are chamesle-base's: it comes first, and what the other two
 # let go of is there already. at no moment is there no sh
 # the C library first, and one that has what GNU's programs call: an upgrade from before them goes in this order
 DEPS = {'chamesle-base': ['chamesle-libc>=1.20261227-r3', 'noel', 'noel-wine', 'mag'] + sorted(l.split('#')[0].strip() for l in open(os.path.join(os.path.dirname(__file__), 'gnu.pkgs')) if l.split('#')[0].strip()),
-        'rifle': ['chamesle-base'], 'chamesle-tools': ['chamesle-base'],
+        'chamesle-dev': ['chamesle-libc', 'chamesle-tools'], 'rifle': ['chamesle-base'], 'chamesle-tools': ['chamesle-base'],
         'carbine': [l.split('#')[0].strip() for l in open(os.path.join(os.path.dirname(__file__), 'carbine.pkgs'))
                     if l.split('#')[0].strip()]}
 
@@ -128,16 +129,20 @@ def owner(root, p):
 
 
 def rootof(root, name):
+    """where a package's files are: carbine's and chamesle-dev's are not on the stick, tools/liveroot.sh puts them beside the root"""
+    beside = lambda d: os.path.join(os.path.dirname(os.path.abspath(root)), d)
     if name == 'noel-firmware': return f'{root}/usr/share/chamesle/closed'
-    """where a package's files are: carbine's are not on the stick, tools/liveroot.sh puts them beside the root"""
-    return os.environ.get('CARBINE_ROOT', os.path.join(os.path.dirname(os.path.abspath(root)), 'carbine-root')) if name == 'carbine' else root
+    if name == 'chamesle-dev': return beside('dev-root')
+    return os.environ.get('CARBINE_ROOT', beside('carbine-root')) if name == 'carbine' else root
 
 
 def files(root):
     """{package: [path]}, every file of the base in exactly one"""
     r, others = {n: [] for n in DESC}, taken(root)
-    c, l = rootof(root, 'carbine'), f'{root}/usr/share/chamesle/stick.files'
-    r['carbine'] = [os.path.relpath(f'{d}/{f}', c) for d, ds, fs in os.walk(c) for f in fs + [x for x in ds if os.path.islink(f'{d}/{x}')]]
+    l = f'{root}/usr/share/chamesle/stick.files'
+    for n in ('carbine', 'chamesle-dev'):
+        c = rootof(root, n)
+        r[n] = [os.path.relpath(f'{d}/{f}', c) for d, ds, fs in os.walk(c) for f in fs + [x for x in ds if os.path.islink(f'{d}/{x}')]]
     c = rootof(root, 'noel-firmware')
     theirs = taken(c)
     r['noel-firmware'] = [p for d in ('modules', 'firmware') for d, _, fs in os.walk(f'{c}/boot/{d}') for f in fs
@@ -314,7 +319,7 @@ def do_pack(root, repo, key):
 
 def register(root, repo):
     have, own = index(repo), files(root)
-    del own['carbine']      # in the repo, not on the stick
+    del own['carbine'], own['chamesle-dev']      # in the repo, not on the stick
     for n, paths in own.items():
         if n not in have: fail(n, 'is not in', repo)
         if have[n].get('c') != digest(rootof(root, n), n, paths): fail(f"{n}: the root's files are not the package's, pack first")

@@ -20,7 +20,7 @@ boot=${INSTALL_BOOT:-/boot}
 closedsh=${INSTALL_CLOSED:-/usr/libexec/chamesle/closed}
 tty=${INSTALL_TTY:-/dev/tty}
 tab='	'
-[ "$(id -u)" = 0 ] || { echo "chamesle-install: needs root (doas chamesle-install)" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || { echo "chamesle-install: needs root (sudo chamesle-install)" >&2; exit 1; }
 
 # id|name|X's layout|variant|the console's name
 keymaps() {
@@ -305,12 +305,12 @@ F
 	} >$m/home/$user/.profile
 	chown "$(stat -c %u:%g $m/home/$user 2>/dev/null || stat -f %u:%g $m/home/$user)" $m/home/$user/.profile
 	printf 'desktop=%s\nuser=%s\nclosed=%s\n' "$desk" "$user" "$shut" >$m/etc/chamesle-desktop
-	# root has no password on the stick; on a disk it has none that works, and doas is the way in
+	# root has no password on the stick; on a disk it has none that works, and sudo or doas is the way in
 	pw -R $m usermod root -h - || fail
 
 	if [ $desk != none ]; then
 		step "Downloading and installing the desktop" 40
-		desktop $desk || ev "warn The desktop could not be installed. Chamesle starts to a console; there, with a network, this finishes it: doas chamesle-desktop"
+		desktop $desk || ev "warn The desktop could not be installed. Chamesle starts to a console; there, with a network, this finishes it: sudo chamesle-desktop"
 	fi
 
 	step "Finishing" 97
