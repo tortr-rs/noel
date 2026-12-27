@@ -65,3 +65,9 @@ Layout
     tests/      smoke and bsdpers
 
 The kernel is FreeBSD's license (COPYRIGHT); the Linux drivers built with it stay GPLv2, as separate modules.
+
+Name and logo
+-------------
+
+The code is free to use, change and share under its license. The Chamesle name, the layered C logo and Taupi
+stand for the Chamesle Project: please give your own version its own name and logo.
