@@ -112,9 +112,16 @@ noel_start_show(const char *why)
 void
 noel_start_failed(const char *dev, int error)
 {
+	static char seen[256];
+	char name[32];
 
 	if (!cn_quiet || KERNEL_PANICKED())
 		return;
+	/* once each: every module that is loaded makes the bus try again */
+	snprintf(name, sizeof(name), " %s ", dev);
+	if (strstr(seen, name) != NULL)
+		return;
+	strlcat(seen, name, sizeof(seen));
 	cnvputs(NV_YELLOW, "\r\033[K");
 	cnvprintf(NV_YELLOW, LABEL "%s did not start (error %d)\n", "Driver", dev, error);
 	replay(dev);
