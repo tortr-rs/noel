@@ -1,0 +1,18 @@
+#!/bin/sh
+# loads the drivers of what is there: at boot with no word, from devd with the event of a device nobody claimed
+PATH=${CHAMESLE_PATH:+$CHAMESLE_PATH:}/usr/bin:/bin:/usr/sbin:/sbin
+[ "$(kenv -q boot_safe)" = YES ] && exit 0
+if [ $# -gt 0 ]; then
+	list=$(devmatch -p "$1" | sort -u)
+else
+	sysctl hw.bus.devctl_nomatch_enabled=1 >/dev/null
+	list=$(devmatch | sort -u)
+fi
+for m in $list; do
+	m=${m%.ko}
+	# the screen's drivers are the gpu service's to choose, which knows about safe graphics
+	case $m in i915kms|amdgpu|radeonkms|nvidia*) continue;; esac
+	case " $(kenv -q devmatch_blocklist) " in *" $m "*) continue;; esac
+	kldload -n "$m" || echo "devmatch: could not load $m" >&2
+done
+exit 0

@@ -1,0 +1,5 @@
+# drivers for what was plugged in before the start; devd runs the same for what comes later
+type = scripted
+command = /usr/libexec/chamesle/devmatch
+after = system
+start-timeout = 60

@@ -23,7 +23,7 @@ base() {
 	mkdir -p -m 700 $r/root
 	# FreeBSD's tools for the hardware, where Chamesle has none, and the libraries packages link to
 	for f in sbin/ifconfig sbin/route sbin/sysctl sbin/kldload sbin/kldstat sbin/kldunload \
-	    sbin/devd sbin/devfs sbin/mount sbin/umount sbin/mount_msdosfs sbin/mount_nullfs sbin/mdconfig sbin/gpart sbin/newfs \
+	    sbin/devd sbin/devmatch sbin/devfs sbin/mount sbin/umount sbin/mount_msdosfs sbin/mount_nullfs sbin/mdconfig sbin/gpart sbin/newfs \
 	    sbin/newfs_msdos sbin/fsck sbin/fsck_ffs sbin/fsck_msdosfs sbin/zfs sbin/zpool sbin/swapon sbin/dmesg sbin/ping \
 	    sbin/pfctl sbin/ldconfig bin/ps bin/kenv usr/bin/login usr/bin/su usr/bin/passwd usr/bin/top \
 	    usr/bin/tar usr/bin/awk usr/bin/less usr/bin/vi usr/bin/procstat usr/bin/netstat usr/sbin/pw usr/sbin/arp \
@@ -85,6 +85,8 @@ base() {
 	cp $f/libexec/rc/rc.d/bluetooth $r/etc/rc.d/
 	cp $f/libexec/rc/rc.conf $b/hccontrol/bluetooth.device.conf $r/etc/defaults/
 	cp $b/iwmbtfw/iwmbtfw.conf $b/rtlbtfw/rtlbtfw.conf $r/etc/devd/
+	# a device nobody claimed: devd hands it to our devmatch
+	sed 's,service devmatch quietstart,/usr/libexec/chamesle/devmatch,' $f/sbin/devd/devmatch.conf >$r/etc/devd/devmatch.conf
 	# our service(8) has no quietstart or quietstop
 	sed 's,service bluetooth quiet,/etc/rc.d/bluetooth quiet,' $f/sbin/devd/bluetooth.conf >$r/etc/devd/bluetooth.conf
 	# the comments only: the samples have made-up devices, and a PIN for anybody
@@ -104,8 +106,8 @@ pkgs() {
 	mount -t devfs devfs $r/dev 2>/dev/null || :
 	trap 'umount $r/dev' EXIT
 	env MAG_ROOT=$r $own/mag/mag update
-	# Intel's and AMD's screens, the installer draws on them
-	fw=$(env MAG_ROOT=$r $own/mag/mag info gpu-firmware-kmod | sed -n 's/^  needs: //p' | tr ' ' '\n' | grep -E '^gpu-firmware-(intel|amd)-')
+	# Intel's, AMD's and Radeon's screens, the installer draws on them
+	fw=$(env MAG_ROOT=$r $own/mag/mag info gpu-firmware-kmod | sed -n 's/^  needs: //p' | tr ' ' '\n' | grep -E '^gpu-firmware-(intel|amd|radeon)-')
 	env MAG_ROOT=$r $own/mag/mag -y install $(cd $here/tools && sed 's/#.*//' base.pkgs window.pkgs) $fw
 }
 
@@ -165,6 +167,13 @@ kern.geom.label.disk_ident.enable="0"
 kern.geom.label.gptid.enable="0"
 vfs.root.mountfrom="ufs:/dev/ufs/chamesle"
 chamesle.live="YES"
+# gamepads: there before USB is looked at, so that theirs wins over the generic hgame, and the Xbox 360's has no
+# name for devmatch to find while usbhid holds the pad
+hidmap_load="YES"
+hgame_load="YES"
+xb360gp_load="YES"
+ps4dshock_load="YES"
+ps5dsense_load="YES"
 loader_start_title="Install Chamesle"
 loader_entry_1="Install in text mode|chamesle.installer=text"
 loader_entry_2="Console|chamesle.installer=console"
