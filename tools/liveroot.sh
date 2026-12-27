@@ -26,7 +26,7 @@ base() {
 	    sbin/devd sbin/devmatch sbin/devfs sbin/mount sbin/umount sbin/mount_msdosfs sbin/mount_nullfs sbin/mdconfig sbin/gpart sbin/newfs \
 	    sbin/newfs_msdos sbin/fsck sbin/fsck_ffs sbin/fsck_msdosfs sbin/zfs sbin/zpool sbin/swapon sbin/dmesg sbin/ping \
 	    sbin/pfctl sbin/ldconfig bin/ps bin/kenv usr/bin/login usr/bin/su usr/bin/passwd usr/bin/top \
-	    usr/bin/tar usr/bin/awk usr/bin/less usr/bin/vi usr/bin/procstat usr/bin/netstat usr/sbin/pw usr/sbin/arp \
+	    usr/bin/tar usr/bin/awk usr/bin/less usr/bin/vi usr/bin/procstat usr/bin/netstat usr/bin/lockf usr/sbin/pw usr/sbin/arp \
 	    usr/sbin/kbdcontrol usr/sbin/vidcontrol \
 	    usr/sbin/moused usr/sbin/powerd usr/sbin/sshd usr/sbin/pciconf usr/sbin/efibootmgr \
 	    usr/sbin/kldxref usr/sbin/devctl usr/sbin/makefs usr/libexec/getty usr/bin/bsddialog sbin/geom sbin/swapctl usr/sbin/diskinfo sbin/bsdlabel \
