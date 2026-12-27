@@ -5,7 +5,9 @@ libreoffice
 evince                    # PDF
 ristretto                 # pictures
 audacious-gtk3            # music
+audacious-plugins-gtk3    # or audacious plays nothing
 mpv                       # video
+mpv-mpris                 # what plays, in the menu bar
 featherpad                # the notepad
 emacs-wayland             # the code editor
 galculator

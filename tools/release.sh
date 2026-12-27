@@ -24,6 +24,6 @@ if [ "$1" != --keep ]; then
 	[ -d "$obj/live-cache" ] && mv "$obj/live-cache" "$r/var/cache/mag/pkg"
 fi
 for s in $steps; do step $s; sh "$here/tools/liveroot.sh" $s; done
-step repo; python3.12 -I "$here/tools/mkpkgs.py" all "$r" "$repo" "$key"
+step repo; CARBINE_ROOT="$obj/carbine-root" python3.12 -I "$here/tools/mkpkgs.py" all "$r" "$repo" "$key"
 step image; sh "$here/tools/liveroot.sh" image
 step done

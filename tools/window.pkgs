@@ -1,0 +1,6 @@
+# what the installer's window needs of packages: the stick has these and no more of the desktop
+cairo pango gdk-pixbuf2 glib harfbuzz librsvg2-rust libxkbcommon wayland libdrm pixman libinput libudev-devd
+libXcursor libxcb xcb-util-wm fontconfig freetype2 jpeg-turbo xkeyboard-config
+libglvnd                # EGL and GLES, which carbine links; GBM is copied by liveroot.sh
+gofont-ttf              # one font
+adwaita-icon-theme      # the cursor

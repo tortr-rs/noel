@@ -1,8 +1,8 @@
 #!/bin/sh
 # Chamesle's root for the live stick and the installer, made natively on FreeBSD or Noel, as root:
 #   tools/liveroot.sh base      our libc, rifle, mag (init too) and FreeBSD's hardware tools
-#   tools/liveroot.sh pkgs      the packages of tools/base.pkgs, carbine.pkgs and desktop.pkgs, by mag
-#   tools/liveroot.sh system    the kernel with its Wine and graphics drivers, live/ and Carbine over it all
+#   tools/liveroot.sh pkgs      the packages of tools/base.pkgs and window.pkgs, and screens' firmware, by mag
+#   tools/liveroot.sh system    the kernel with its Wine and graphics drivers, live/ and the installer's window
 #   tools/liveroot.sh image     the stick: chamesle-VERSION-amd64.img, for UEFI and BIOS
 # LIVE is the root, HOST where FreeBSD's binaries and libraries come from.
 set -e
@@ -104,7 +104,9 @@ pkgs() {
 	mount -t devfs devfs $r/dev 2>/dev/null || :
 	trap 'umount $r/dev' EXIT
 	env MAG_ROOT=$r $own/mag/mag update
-	env MAG_ROOT=$r $own/mag/mag -y install $(cd $here/tools && sed 's/#.*//' base.pkgs carbine.pkgs desktop.pkgs)
+	# Intel's and AMD's screens, the installer draws on them
+	fw=$(env MAG_ROOT=$r $own/mag/mag info gpu-firmware-kmod | sed -n 's/^  needs: //p' | tr ' ' '\n' | grep -E '^gpu-firmware-(intel|amd)-')
+	env MAG_ROOT=$r $own/mag/mag -y install $(cd $here/tools && sed 's/#.*//' base.pkgs window.pkgs) $fw
 }
 
 system() {
@@ -163,6 +165,9 @@ kern.geom.label.disk_ident.enable="0"
 kern.geom.label.gptid.enable="0"
 vfs.root.mountfrom="ufs:/dev/ufs/chamesle"
 chamesle.live="YES"
+loader_start_title="Install Chamesle"
+loader_entry_1="Install in text mode|chamesle.installer=text"
+loader_entry_2="Console|chamesle.installer=console"
 F
 	cp -R $here/live/. $r/
 	ln -sf ../usr/libexec/chamesle/shutdown $r/sbin/shutdown
@@ -180,7 +185,7 @@ F
 	mv $r/etc/motd $r/etc/motd.login; mv $r/etc/motd.live $r/etc/motd
 	# who logs in gets joey as the editor, until their ~/.profile says something else
 	sed -i '' 's/:setenv=BLOCKSIZE=K:/:setenv=BLOCKSIZE=K,EDITOR=joey,VISUAL=joey:/' $r/etc/login.conf
-	grep -q '^al.Pc:' $r/etc/gettytab || printf 'al.Pc:\\\n\t:al=root:tc=Pc:\n' >>$r/etc/gettytab
+	grep -q '^installer:' $r/etc/gettytab || echo 'installer:al=root:lo=/usr/libexec/chamesle/installer-session:tc=Pc:' >>$r/etc/gettytab
 	carbine
 	mkdir -p $r/etc/skel $r/home
 	chown -R root:wheel $r/etc $r/boot $r/usr/libexec $r/usr/bin $r/compat 2>/dev/null
@@ -189,24 +194,36 @@ F
 	rm -rf $r/etc/hostid $r/var/cache/mag/index.old
 }
 
-# Carbine and Crystal Remix into $r. usr/share/chamesle/carbine.files says what is its own: mkpkgs' package carbine
+# Carbine and Crystal Remix into $obj/carbine-root, which mkpkgs packs as the package carbine. the stick gets only what
+# the installer's window runs and draws: usr/share/chamesle/stick.files says which, chamesle-install leaves them out
 carbine() {
-	c=$obj/carbine-root; l=usr/share/chamesle/carbine.files
-	rm -rf $c; mkdir -p $c/${l%/*}
+	c=$obj/carbine-root; l=usr/share/chamesle/stick.files
+	rm -rf "${c:?}"; mkdir -p $c
 	bmake -C $own/desktop install DESTDIR=$c PREFIX=/usr/local >/dev/null
 	i=$c/usr/local/share/icons/crystal-remix; mkdir -p $i
 	(cd $obj/crystal-remix && tar -cf - --exclude .git --exclude install.sh --exclude '*.jpg' .) | tar -xf - -C $i
 	# the theme says LGPL and brings no text of it
 	cp ${FREEBSD_SRC:-$src/freebsd-src}/gnu/COPYING.LIB $i/
 	sh $own/desktop/art/icons/crystal.sh $i
-	: >$c/$l
-	(cd $c && find . -type f -o -type l) | sed 's,^\./,,' >$obj/carbine.files
-	cp $obj/carbine.files $c/$l
-	[ ! -f $r/$l ] || while read -r p; do rm -f "$r/$p"; done <$r/$l
 	chown -R root:wheel $c
 	chmod 4555 $c/usr/local/libexec/carbine-check	# root's, or no locking
-	(cd $c && tar -cf - .) | tar -xpf - -C $r
-	rm -rf $c $obj/carbine.files
+	[ ! -f $r/$l ] || while read -r p; do rm -f "${r:?}/${p:?}"; done <$r/$l
+	(cd $c && for p in bin/carbine bin/swc-launch libexec/carbine-install share/carbine/icons share/carbine/symbols \
+	    share/carbine/wallpapers/crete-coast.jpg share/icons/Carbine share/icons/Taupi; do
+		[ -e usr/local/$p ] || { echo "liveroot: Carbine has no $p" >&2; exit 1; }
+		find usr/local/$p -type f -o -type l
+	done) >$obj/stick.files
+	(cd $c && tar -cf - -T $obj/stick.files) | tar -xpf - -C $r
+	# GBM: carbine links it, but its package wants LLVM, so only the library, out of a root of its own
+	g=$obj/gbm-root; mkdir -p $g/etc/mag $g/var/cache/mag $g/var/lib/mag
+	cp -R $r/etc/mag/. $g/etc/mag/
+	env MAG_ROOT=$g $own/mag/mag update
+	env MAG_ROOT=$g $own/mag/mag -y install mesa-libs
+	(cd $g && ls -d usr/local/lib/libgbm.so*) >>$obj/stick.files
+	(cd $g && tar -cf - usr/local/lib/libgbm.so*) | tar -xpf - -C $r
+	mkdir -p $r/usr/share/chamesle
+	mv $obj/stick.files $r/$l
+	cp $here/tools/desktop.pkgs $r/usr/share/chamesle/
 }
 
 image() {

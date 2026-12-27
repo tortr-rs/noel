@@ -30,6 +30,6 @@ oxygen-icons                # behind Crystal Remix
 gofont-ttf
 geist-sans
 noto-basic                  # other scripts
-audacious-plugins-gtk3      # or audacious plays nothing
-# AMD's and Intel's graphics
-gpu-firmware-kmod
+mesa-libs                   # GBM, which carbine links
+libglvnd                    # and EGL and GLES
+mesa-dri                    # with it Carbine draws on the GPU, without with pixman

@@ -3,8 +3,8 @@
 
 packages by name, libraries and programs by name, and every ELF and PE file by what GNU's code and GCC's runtime
 leave in it. A licence of the GPL family alone is no reason: Wine and the ext4 tools have one and are not GNU's.
-What mag installed for tools/carbine.pkgs and desktop.pkgs alone is not looked at: those are the programs the user
-gets, not Chamesle's own, and the ones asked for (Emacs, Thunderbird, LibreOffice) cannot be had without.
+What mag installed for tools/window.pkgs alone is not looked at: the libraries of the installer's window are FreeBSD's
+packages, and GLib and what it needs cannot be had without.
 """
 import fnmatch, io, os, sys, tarfile
 
@@ -51,7 +51,7 @@ def needed(*lists):
     return seen
 
 
-theirs = needed('carbine.pkgs', 'desktop.pkgs') - needed('base.pkgs')
+theirs = needed('window.pkgs') - needed('base.pkgs')
 skip = {f for p in theirs for f in lines(f'{db}/{p}/files')}
 for p in sorted(os.listdir(db)):
     if p not in theirs and any(fnmatch.fnmatchcase(p, x) for x in PKGS): bad.append((p, 'a package of GNU'))

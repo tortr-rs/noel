@@ -109,12 +109,17 @@ def owner(root, p):
     return 'chamesle-base' if match(p, BASE) else 'chamesle-tools'
 
 
+def rootof(root, name):
+    """where a package's files are: carbine's are not on the stick, tools/liveroot.sh puts them beside the root"""
+    return os.environ.get('CARBINE_ROOT', os.path.join(os.path.dirname(os.path.abspath(root)), 'carbine-root')) if name == 'carbine' else root
+
+
 def files(root):
     """{package: [path]}, every file of the base in exactly one"""
     r, others = {n: [] for n in DESC}, taken(root)
-    l = f'{root}/usr/share/chamesle/carbine.files'        # tools/liveroot.sh wrote it
-    r['carbine'] = open(l).read().splitlines() if os.path.exists(l) else []
-    others.update(r['carbine'])
+    c, l = rootof(root, 'carbine'), f'{root}/usr/share/chamesle/stick.files'
+    r['carbine'] = [os.path.relpath(f'{d}/{f}', c) for d, ds, fs in os.walk(c) for f in fs + [x for x in ds if os.path.islink(f'{d}/{x}')]]
+    if os.path.exists(l): others.update(open(l).read().splitlines())      # the window's, part of carbine
     for d, ds, fs in os.walk(root, onerror=lambda e: fail(e)):
         rel = os.path.relpath(d, root)
         rel = '' if rel == '.' else rel + '/'
@@ -258,9 +263,9 @@ def do_pack(root, repo, key):
     apk = lambda e: f'{e["P"]}-{e["V"]}.apk'
     with ProcessPoolExecutor(4) as ex:
         for n, paths in own.items():
-            dig, o = digest(root, n, paths), have.get(n)
+            dig, o = digest(rootof(root, n), n, paths), have.get(n)
             if o and o.get('c') == dig and any(os.path.exists(f'{d}/{apk(o)}') for d in (out, big)): new[n] = dict(o, T=DESC[n])
-            else: jobs[n] = ex.submit(pack, root, out, key, n, version(root, o and o['V']), paths, dig)
+            else: jobs[n] = ex.submit(pack, rootof(root, n), out, key, n, version(root, o and o['V']), paths, dig)
         for n, j in jobs.items(): new[n] = j.result()
     keep = {out: {'APKINDEX.tar.gz'}, big: set()}
     for n, e in new.items():
@@ -286,6 +291,7 @@ def do_pack(root, repo, key):
 
 def register(root, repo):
     have, own = index(repo), files(root)
+    del own['carbine']      # in the repo, not on the stick
     for n, paths in own.items():
         if n not in have: fail(n, 'is not in', repo)
         if have[n].get('c') != digest(root, n, paths): fail(f"{n}: the root's files are not the package's, pack first")
