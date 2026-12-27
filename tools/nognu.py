@@ -18,6 +18,7 @@ idn idn2 indexinfo""".split()
 # text of GNU's programs, and what GCC's C++ library and compiler leave
 MARKS = [b'www.gnu.org/software', b'bug-gnu', b'@gnu.org', b'__gnu_cxx', b'GCC: (GNU)', b'AutoOpts']
 # HighPoint's RAID drivers: their maker's own object files, which it compiled with GCC. no code of GNU's
+# amdgpu_*_bin.ko: AMD's firmware, which runs on the card and not here
 KNOWN = {'boot/noel/hptmv.ko', 'boot/noel/hptnr.ko', 'boot/noel/hptrr.ko', 'boot/noel/hpt27xx.ko'}
 bad = []
 
@@ -25,7 +26,7 @@ bad = []
 def look(name, read):
     b = os.path.basename(name)
     if any(fnmatch.fnmatchcase(b, x) for x in FILES): bad.append((name, 'by its name')); return
-    if name in KNOWN: return
+    if name in KNOWN or fnmatch.fnmatchcase(name, 'boot/modules/amdgpu_*_bin.ko'): return
     d = read(4)
     if d[:4] != b'\x7fELF' and d[:2] != b'MZ': return
     d += read()
