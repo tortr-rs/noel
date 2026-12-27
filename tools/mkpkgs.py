@@ -33,7 +33,8 @@ DESC = {
 }
 # the names of rifle's and FreeBSD's tools that are GNU's now are chamesle-base's: it comes first, and what the other two
 # let go of is there already. at no moment is there no sh
-DEPS = {'chamesle-base': ['noel', 'noel-wine', 'chamesle-libc', 'mag'] + sorted(l.split('#')[0].strip() for l in open(os.path.join(os.path.dirname(__file__), 'gnu.pkgs')) if l.split('#')[0].strip()),
+# the C library first, and one that has what GNU's programs call: an upgrade from before them goes in this order
+DEPS = {'chamesle-base': ['chamesle-libc>=1.20261227-r3', 'noel', 'noel-wine', 'mag'] + sorted(l.split('#')[0].strip() for l in open(os.path.join(os.path.dirname(__file__), 'gnu.pkgs')) if l.split('#')[0].strip()),
         'rifle': ['chamesle-base'], 'chamesle-tools': ['chamesle-base'],
         'carbine': [l.split('#')[0].strip() for l in open(os.path.join(os.path.dirname(__file__), 'carbine.pkgs'))
                     if l.split('#')[0].strip()]}
@@ -64,7 +65,7 @@ if [ -n "$v" ] && grep -qF "$v" $n/kernel; then
 fi
 # what has no source is the package noel-firmware now. a system that had it here keeps it
 mkdir -p /boot/modules
-for f in CLOSED; do [ ! -f $n/$f ] || [ -e /boot/modules/$f ] || cp -p $n/$f /boot/modules/ || exit 1; done
+for f in $(cd $n && ls CLOSED 2>/dev/null); do [ ! -f $n/$f ] || [ -e /boot/modules/$f ] || cp -p $n/$f /boot/modules/ || exit 1; done
 kldxref /boot/modules 2>/dev/null
 mkdir -p /var/db; : >$mark; sync
 '''.replace('CLOSED', ' '.join(open(os.path.join(os.path.dirname(__file__), 'closed.mods')).read().split())),

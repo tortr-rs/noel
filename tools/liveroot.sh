@@ -185,7 +185,7 @@ F
 	cp -R $here/live/. $r/
 	# which firmware the hardware here wants: FreeBSD's tables, mag to install it
 	f=${FREEBSD_SRC:-$src/freebsd-src}/usr.sbin/fwget
-	mkdir -p $r/usr/libexec/fwget; cp $f/pci/pci* $f/usb/usb* $r/usr/libexec/fwget/
+	mkdir -p $r/usr/libexec/fwget; install -m 555 $f/pci/pci* $f/usb/usb* $r/usr/libexec/fwget/
 	sed 's/^pkg install -qy /mag -y install /; 1s,.*,#!/bin/sh,' $f/fwget.sh >$r/usr/sbin/fwget; chmod 755 $r/usr/sbin/fwget
 	l=$r/usr/share/licenses/chamesle; mkdir -p $l
 	install -m 444 $here/COPYING $l/GPL-3.0.txt; install -m 444 $own/c/LICENSE $l/LGPL-3.0.txt
