@@ -47,6 +47,11 @@ mag -y $dry install carbine $apps $fw || exit 1
 if [ "$want" = full ]; then
 	sys() { if [ -n "$r" ]; then chroot $r /usr/bin/env -u MAG_ROOT "$@"; else env -u MAG_ROOT "$@"; fi; }
 	i=compat/parabola/usr/lib/icecat
+	if [ -n "$r" ]; then	# in there mag sees the stick's mounts, and takes them for its own
+		p=$r/compat/parabola; mkdir -p $p/dev $p/proc $p/sys
+		mount -t devfs devfs $p/dev && mount -t fdescfs -o linrdlnk fdescfs $p/dev/fd
+		mount -t linprocfs linprocfs $p/proc; mount -t linsysfs linsysfs $p/sys
+	fi
 	sys env MAG_ROOT=/compat/parabola mag update && sys mag -y install parabola:libpulse parabola:ffmpeg parabola:icecat-bin &&
 		for f in carbine.cfg carbine.css defaults/pref/carbine-autoconfig.js; do	# Carbine's look
 			ln -sf /usr/local/lib/firefox/$f $r/$i/$f
