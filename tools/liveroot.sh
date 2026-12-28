@@ -288,6 +288,7 @@ dev() {
 	ln -sf libthr.so $d/usr/lib/libpthread.so
 	echo "GROUP ( $l/libc.so.7 AS_NEEDED ( $l/libsys.so.7 ) /usr/lib/libc_nonshared.a )" >$d/usr/lib/libc.so
 	ln -s /usr/local/bin/gcc $d/usr/bin/cc; ln -s /usr/local/bin/g++ $d/usr/bin/c++
+	m=usr/share/man/man1; mkdir -p $d/$m; for n in gcc g++; do ln -s /usr/local/share/man/man1/${n}14.1.gz $d/$m/$n.1.gz; done
 	[ -e $d/usr/lib/libc.so ] && [ -L $d/usr/lib/libm.so ] || { echo "liveroot: no libraries to link with" >&2; exit 1; }
 	chown -R root:wheel $d
 }
