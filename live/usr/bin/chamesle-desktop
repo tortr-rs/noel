@@ -43,7 +43,7 @@ done
 mag -y $dry install carbine $apps $fw || exit 1
 [ -z "$dry" ] || exit 0
 
-# the browser: GNU IceCat as the AUR has it, and what it plays sound and MP4 with. mag upgrade renews it with the rest
+# the browser: GNU IceCat as the AUR has it (or our copy, compat/parabola/etc/mag/sources), and what it plays sound and MP4 with. mag upgrade renews it with the rest
 if [ "$want" = full ]; then
 	sys() { if [ -n "$r" ]; then chroot $r /usr/bin/env -u MAG_ROOT "$@"; else env -u MAG_ROOT "$@"; fi; }
 	i=compat/parabola/usr/lib/icecat
@@ -56,8 +56,12 @@ if [ "$want" = full ]; then
 		for f in carbine.cfg carbine.css defaults/pref/carbine-autoconfig.js; do	# Carbine's look
 			ln -sf /usr/local/lib/firefox/$f $r/$i/$f
 		done
-	[ -x $r/$i/icecat ] || echo "chamesle-desktop: IceCat did not arrive; sudo chamesle-desktop full tries again" >&2
 	[ -z "$r" ] || for f in $(mounts); do umount $f || umount -f $f; done
+	# Firefox in its place: the dock and the defaults take it while there is no IceCat
+	if [ ! -x $r/$i/icecat ]; then
+		mag -y install firefox && s="Your browser is Firefox for now." || s="There is no browser yet."
+		echo "chamesle-desktop: IceCat could not be downloaded. $s To get IceCat later: sudo chamesle-desktop full" >&2
+	fi
 fi
 
 # Carbine is there: the first console is its, and its lock asks for the password

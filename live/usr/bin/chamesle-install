@@ -150,8 +150,8 @@ desktop() {
 			"download "*) t=${l#download }; total=$(($(bytes_of "${t%%,*}") / 1024 + 1));;
 			*"install ("*)
 				n=${l##*\(}; n=${n%%\)*} i=0
-				# the desktop is from 40 to 85, the browser with its own packages the rest
-				if [ $at = 0 ]; then at=40 dl=25 in=20; else at=85 dl=6 in=5 c=$m/compat/parabola; fi;;
+				# the desktop is from 40 to 85, the browser with its own packages the rest; Firefox, if that fails
+				case $at in 0) at=40 dl=25 in=20;; 40) at=85 dl=6 in=5 c=$m/compat/parabola;; *) at=94 dl=1 in=1 c=$m;; esac;;
 			"==> fetching "*)
 				while sleep 3; do
 					k=$(du -sk $c/var/cache/mag/pkg 2>/dev/null | awk '{ print $1 }')
@@ -317,8 +317,10 @@ F
 	if [ $desk != none ]; then
 		step "Downloading and installing the desktop" 40
 		desktop $desk || ev "warn The desktop could not be installed. Chamesle starts to a console; there, with a network, this finishes it: sudo chamesle-desktop"
-		[ $desk != full ] || [ ! -x $m/usr/local/bin/carbine-session ] || [ -x $m/compat/parabola/usr/lib/icecat/icecat ] ||
-			ev "warn The browser, IceCat, could not be installed. With a network, this gets it: sudo chamesle-desktop full"
+		if [ $desk = full ] && [ -x $m/usr/local/bin/carbine-session ] && [ ! -x $m/compat/parabola/usr/lib/icecat/icecat ]; then
+			s="There is no browser yet."; [ ! -x $m/usr/local/bin/firefox ] || s="Your browser is Firefox for now."
+			ev "warn IceCat could not be downloaded. $s To get IceCat later, in a terminal: sudo chamesle-desktop full"
+		fi
 	fi
 
 	step "Finishing" 97

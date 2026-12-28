@@ -9,6 +9,7 @@ audacious-plugins-gtk3    # or audacious plays nothing
 mpv                       # video
 mpv-mpris                 # what plays, in the menu bar
 featherpad                # the notepad
+fastfetch                 # what this computer is, with GNU's head
 emacs-wayland             # the code editor
 gcc                       # the compiler
 gdb                       # and the debugger
