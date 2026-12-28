@@ -28,7 +28,7 @@ base() {
 	    sbin/devd sbin/devmatch sbin/devfs sbin/mount sbin/umount sbin/mount_msdosfs sbin/mount_nullfs sbin/mdconfig sbin/gpart sbin/newfs \
 	    sbin/newfs_msdos sbin/fsck sbin/fsck_ffs sbin/fsck_msdosfs sbin/zfs sbin/zpool sbin/swapon sbin/dmesg sbin/ping \
 	    sbin/pfctl sbin/ldconfig bin/ps bin/kenv usr/bin/login usr/bin/su usr/bin/passwd usr/bin/top \
-	    usr/bin/bsdtar usr/bin/xz usr/bin/bzip2 usr/bin/less usr/bin/vi usr/bin/procstat usr/bin/netstat usr/bin/lockf usr/sbin/pw usr/sbin/arp \
+	    usr/bin/bsdtar usr/bin/xz usr/bin/bzip2 usr/bin/less usr/bin/mandoc usr/bin/vi usr/bin/procstat usr/bin/netstat usr/bin/lockf usr/sbin/pw usr/sbin/arp \
 	    usr/sbin/kbdcontrol usr/sbin/vidcontrol \
 	    usr/sbin/moused usr/sbin/powerd usr/sbin/sshd usr/sbin/pciconf usr/sbin/efibootmgr \
 	    usr/sbin/kldxref usr/sbin/devctl usr/sbin/makefs usr/libexec/getty usr/bin/bsddialog sbin/geom sbin/swapctl usr/sbin/diskinfo sbin/bsdlabel \
@@ -40,6 +40,13 @@ base() {
 		[ -e $h/$f ] || { echo "liveroot: no $f" >&2; continue; }
 		mkdir -p $r/${f%/*}
 		cp -p $h/$f $r/$f
+	done
+	# their pages, for man
+	for f in $r/bin/* $r/sbin/* $r/usr/bin/* $r/usr/sbin/*; do
+		for s in 1 8; do
+			m=usr/share/man/man$s/${f##*/}.$s.gz
+			[ ! -e $h/$m ] || { mkdir -p $r/${m%/*}; cp $h/$m $r/$m; }
+		done
 	done
 	for a in unxz xzcat; do ln -sf xz $r/usr/bin/$a; done
 	for a in bunzip2 bzcat; do ln -sf bzip2 $r/usr/bin/$a; done

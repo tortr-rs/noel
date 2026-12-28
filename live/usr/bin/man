@@ -1,0 +1,46 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 The Chamesle Project
+# man [-w] [SECTION] NAME...   the page, or with -w where it is
+# man -k WORD                  the pages with WORD in their name
+path=${MANPATH:-/usr/share/man:/usr/local/share/man}
+sections="1 8 6 2 3 5 7 4 9 n l"
+usage() { sed -n '4,5s/^# //p' "$0" >&2; exit 2; }
+where= st=0
+case $1 in
+-w) where=1; shift;;
+-k) [ $# = 2 ] || usage
+	IFS=:
+	for d in $path; do ls "$d"/man*/ 2>/dev/null; done | sed 's/\.gz$//' | grep -iF -- "$2" | sort -u
+	exit;;
+-*) usage;;
+esac
+case $1 in [1-9nl]|[1-9][a-z]*) [ $# -lt 2 ] || { sections=$1; shift; };; esac
+[ $# -gt 0 ] || usage
+
+# name section: sets d and f. GNU's pages have a g before their name in FreeBSD's packages
+find_page() {
+	for n in "$1" "g$1"; do
+		for s in $sections; do
+			old=$IFS; IFS=:
+			for d in $path; do
+				for f in "man${s%"${s#?}"}/$n.$s" "man${s%"${s#?}"}/$n.$s.gz"; do
+					[ ! -r "$d/$f" ] || { IFS=$old; return 0; }
+				done
+			done
+			IFS=$old
+		done
+	done
+	return 1
+}
+for p; do
+	case $p in */*) [ ! -r "$p" ] || { mandoc -a "$p"; continue; };; esac
+	if ! find_page "$p"; then
+		echo "man: there is no page for $p" >&2; st=1
+	elif [ "$where" ]; then
+		echo "$d/$f"
+	else
+		(cd "$d" && mandoc -a "$f")	# a page may only name another, from here
+	fi
+done
+exit $st
