@@ -106,8 +106,11 @@ bytes_of() {
 size_of() {
 	s=
 	! online || s=$(chamesle-desktop -n "$1" 2>/dev/null | sed -n 's/^download \(.*\), installed \(.*\)$/\1|\2/p' | tail -1)
-	if [ -n "$s" ]; then echo "$(bytes_of "${s%|*}") $(bytes_of "${s#*|}")"
-	elif [ "$1" = full ]; then echo 1600000000 7500000000
+	b='0 0'; [ "$1" != full ] || b='330000000 1400000000'	# the browser, which mag gets by itself later
+	if [ -n "$s" ]; then
+		x=$(bytes_of "${s%|*}") y=$(bytes_of "${s#*|}")
+		echo "$((x + ${b% *})) $((y + ${b#* }))"
+	elif [ "$1" = full ]; then echo 2000000000 9500000000
 	else echo 450000000 2800000000; fi
 }
 
@@ -140,24 +143,27 @@ step() { ev "step $1"; ev "progress $2"; echo "==> $1"; }
 # the desktop into $m by chamesle-desktop, its output to the log and how far it is to the window
 desktop() {
 	{ CHAMESLE_ROOT=$m chamesle-desktop "$1" 2>&1; echo "status $?"; } | {
-		n=1 i=0 st=1 total=1000000 watch=
+		n=1 i=0 st=1 total=1000000 watch= at=0 dl=25 in=20 c=$m
 		while IFS= read -r l; do
 			printf '%s\n' "$l"
 			case $l in
 			"download "*) t=${l#download }; total=$(($(bytes_of "${t%%,*}") / 1024 + 1));;
-			*"install ("*) n=${l##*\(}; n=${n%%\)*};;
+			*"install ("*)
+				n=${l##*\(}; n=${n%%\)*} i=0
+				# the desktop is from 40 to 85, the browser with its own packages the rest
+				if [ $at = 0 ]; then at=40 dl=25 in=20; else at=85 dl=6 in=5 c=$m/compat/parabola; fi;;
 			"==> fetching "*)
 				while sleep 3; do
-					k=$(du -sk $m/var/cache/mag/pkg 2>/dev/null | awk '{ print $1 }')
-					p=$((${k:-0} * 30 / total)); ev "progress $((40 + (p > 30 ? 30 : p)))"
+					k=$(du -sk $c/var/cache/mag/pkg 2>/dev/null | awk '{ print $1 }')
+					p=$((${k:-0} * dl / total)); ev "progress $((at + (p > dl ? dl : p)))"
 				done & watch=$!;;
 			"==> installed "*)
-				[ -z "$watch" ] || { kill -9 $watch; watch=; }
-				i=$((i + 1)); ev "progress $((70 + 25 * (i > n ? n : i) / n))";;
+				[ -z "$watch" ] || { kill -9 $watch; wait $watch; watch=; } 2>/dev/null
+				i=$((i + 1)); ev "progress $((at + dl + in * (i > n ? n : i) / n))";;
 			"status "*) st=${l#status };;
 			esac
 		done
-		[ -z "$watch" ] || kill -9 $watch	# TERM is ignored by now
+		[ -z "$watch" ] || { kill -9 $watch; wait $watch; } 2>/dev/null	# TERM is ignored by now
 		[ "$st" = 0 ]
 	}
 }

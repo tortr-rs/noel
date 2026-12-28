@@ -84,7 +84,7 @@ refused() { run "$1"; [ $? = 1 ] && grep -q '^error ' $t/ev && ! grep -q '^erasi
 ok '[ "$(sh $ins list disks)" = "$(printf "ada0\t500000000000\tTest Disk\tWindows and Linux")" ]' "list disks leaves the stick out"
 ok 'sh $ins list keyboards | grep -q "^ch-fr	Swiss French	ch	fr$"' "list keyboards"
 ok '[ "$(sh $ins list network)" = "$(printf "online\twlan0\ta net")" ] && [ "$(OFFLINE=1 sh $ins list network)" = offline ]' "list network"
-ok 'sh $ins list desktops | grep -q "^full	.*	1610612736	7516192768$"' "list desktops asks mag"
+ok 'sh $ins list desktops | grep -q "^full	.*	1940612736	8916192768$"' "list desktops asks mag, and adds the browser"
 ok '[ "$(sh $ins list zones | tail -1)" = Europe/Paris ]' "list zones"
 
 none() { [ -z "$(cd $t/mnt && find boot/firmware boot/modules usr/share/chamesle/closed var/lib/mag -type f 2>/dev/null)" ]; }
