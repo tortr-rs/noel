@@ -8,7 +8,7 @@
     "host",
     { "type": "command", "key": "Kernel", "text": "uname -v | cut -d' ' -f1,2" },
     "uptime",
-    "packages",
+    { "type": "command", "key": "Packages", "text": "echo $(mag list | grep -c ' ') '(mag)'" },
     "shell",
     "display",
     "de",
