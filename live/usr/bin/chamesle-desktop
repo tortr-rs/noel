@@ -43,11 +43,11 @@ done
 mag -y $dry install carbine $apps $fw || exit 1
 [ -z "$dry" ] || exit 0
 
-# the browser: GNU IceCat as the AUR has it, and what it plays sound with. mag upgrade renews it with the rest
+# the browser: GNU IceCat as the AUR has it, and what it plays sound and MP4 with. mag upgrade renews it with the rest
 if [ "$want" = full ]; then
 	sys() { if [ -n "$r" ]; then chroot $r /usr/bin/env -u MAG_ROOT "$@"; else env -u MAG_ROOT "$@"; fi; }
 	i=compat/parabola/usr/lib/icecat
-	sys env MAG_ROOT=/compat/parabola mag update && sys mag -y install parabola:libpulse parabola:icecat-bin &&
+	sys env MAG_ROOT=/compat/parabola mag update && sys mag -y install parabola:libpulse parabola:ffmpeg parabola:icecat-bin &&
 		for f in carbine.cfg carbine.css defaults/pref/carbine-autoconfig.js; do	# Carbine's look
 			ln -sf /usr/local/lib/firefox/$f $r/$i/$f
 		done

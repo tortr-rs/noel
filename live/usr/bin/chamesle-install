@@ -106,7 +106,7 @@ bytes_of() {
 size_of() {
 	s=
 	! online || s=$(chamesle-desktop -n "$1" 2>/dev/null | sed -n 's/^download \(.*\), installed \(.*\)$/\1|\2/p' | tail -1)
-	b='0 0'; [ "$1" != full ] || b='330000000 1400000000'	# the browser, which mag gets by itself later
+	b='0 0'; [ "$1" != full ] || b='410000000 1750000000'	# the browser, which mag gets by itself later
 	if [ -n "$s" ]; then
 		x=$(bytes_of "${s%|*}") y=$(bytes_of "${s#*|}")
 		echo "$((x + ${b% *})) $((y + ${b#* }))"
