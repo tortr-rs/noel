@@ -52,7 +52,6 @@ if [ "$want" = full ]; then
 			ln -sf /usr/local/lib/firefox/$f $r/$i/$f
 		done
 	[ -x $r/$i/icecat ] || echo "chamesle-desktop: IceCat did not arrive; sudo chamesle-desktop full tries again" >&2
-	a=$r/compat/parabola/var/cache/mag/aur/icecat-bin; rm -rf $a/src $a/out $a/build	# the recipe stays
 	[ -z "$r" ] || for f in $(mounts); do umount $f || umount -f $f; done
 fi
 
